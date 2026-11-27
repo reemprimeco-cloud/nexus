@@ -29,7 +29,7 @@ export interface SeedData {
   technicians: SeedTechnician[];
 }
 
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 4;
 export const WAFRA_BASE = { lat: 28.5894, lng: 47.8886 };
 /** Fabricated offshore centre point for the Khafji cluster. */
 export const KHAFJI_BASE = { lat: 28.47, lng: 48.78 };
@@ -314,12 +314,12 @@ const TECH_CREATED = '2026-01-04T05:00:00.000Z';
 export const DEMO_TECH_PASSWORD = 'tech-demo';
 
 export const SEED_TECHNICIANS: readonly SeedTechnician[] = [
-  { id: '100001', name: 'أحمد العنزي', phone: '55012340', field: 'Wafra', shiftId: 'A', monthlyTarget: 30 },
-  { id: '100002', name: 'فهد المطيري', phone: '66023451', field: 'Wafra', shiftId: 'B', monthlyTarget: 25 },
-  { id: '100003', name: 'سارة الرشيدي', phone: '99034562', field: 'Khafji', shiftId: 'A', monthlyTarget: 20 },
-  { id: '100004', name: 'خالد الهاجري', phone: '55045673', field: 'Khafji', shiftId: 'C', monthlyTarget: 15 },
-  { id: '100005', name: 'نورة العجمي', phone: '66056784', field: 'Wafra', shiftId: 'W', monthlyTarget: 12 },
-  { id: '100006', name: 'يوسف الشمري', phone: null, field: 'Wafra', shiftId: 'A', monthlyTarget: 30, active: false },
+  { id: '100001', name: 'أحمد', phone: '55012340', field: 'Wafra', shiftId: 'A', monthlyTarget: 30 },
+  { id: '100002', name: 'فهد', phone: '66023451', field: 'Wafra', shiftId: 'B', monthlyTarget: 25 },
+  { id: '100003', name: 'عبدالله', phone: '99034562', field: 'Khafji', shiftId: 'A', monthlyTarget: 20 },
+  { id: '100004', name: 'خالد', phone: '55045673', field: 'Khafji', shiftId: 'C', monthlyTarget: 15 },
+  { id: '100005', name: 'محمد', phone: '66056784', field: 'Wafra', shiftId: 'W', monthlyTarget: 12 },
+  { id: '100006', name: 'يوسف', phone: null, field: 'Wafra', shiftId: 'A', monthlyTarget: 30, active: false },
 ].map((t) => ({
   active: true,
   ...t,

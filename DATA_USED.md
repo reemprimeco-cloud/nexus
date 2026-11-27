@@ -101,14 +101,14 @@ Thresholds are demo values, held in one object so they can be tuned to KGOC's in
 
 | Employee ID | Name | Field | Shift | Monthly target | Nov 2026 readings |
 |---|---|---|---|---|---|
-| 100001 | أحمد العنزي | Wafra | Morning, Sun–Thu | 30 | 22 (2 pending sync) |
-| 100002 | فهد المطيري | Wafra | Evening, Sun–Thu | 25 | 27 |
-| 100003 | سارة الرشيدي | Khafji | Morning, Sun–Thu | 20 | 16 |
-| 100004 | خالد الهاجري | Khafji | Night, Sun–Thu | 15 | 9 |
-| 100005 | نورة العجمي | Wafra | Weekend, Fri–Sat | 12 | 10 |
-| 100006 | يوسف الشمري | Wafra | Morning, Sun–Thu (disabled) | 30 | 3 |
+| 100001 | أحمد | Wafra | Morning, Sun–Thu | 30 | 22 (2 pending sync) |
+| 100002 | فهد | Wafra | Evening, Sun–Thu | 25 | 27 |
+| 100003 | عبدالله | Khafji | Morning, Sun–Thu | 20 | 16 |
+| 100004 | خالد | Khafji | Night, Sun–Thu | 15 | 9 |
+| 100005 | محمد | Wafra | Weekend, Fri–Sat | 12 | 10 |
+| 100006 | يوسف | Wafra | Morning, Sun–Thu (disabled) | 30 | 3 |
 
-- Names and phone numbers are invented; they are not real employees.
+- Technicians are identified by a first name only; names and phone numbers are invented and are not real employees.
 - Every seeded account's password is `tech-demo` (stored hashed).
 - Their November readings land only on circuits with no deliberate anomaly, one reading per circuit, and continue each circuit's own wall-loss trend, so they do not change any circuit's status.
 - Positions of seeded technicians during their shift are simulated: a deterministic route that spends 35 minutes at a circuit and 20 minutes driving to the next, within their field. They are labelled "simulated" in the app.
