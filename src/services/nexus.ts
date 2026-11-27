@@ -8,7 +8,7 @@ import { analyzeCircuit } from '../lib/corrosion';
 import { bestFix } from '../lib/geo';
 import { sendSOS, type SosPayload, type SosResult } from '../lib/sos';
 import { anyChannelUp, internetUp } from '../state/signal';
-import { requestFix } from '../lib/geo';
+import { requestFix, type GeoFix } from '../lib/geo';
 import { PASSWORD_MIN, hashPassword, verifyPassword } from '../lib/password';
 import { isOnShift, SHIFTS } from '../lib/shift';
 import { DEMO_MANAGER } from '../state/demoAuth';
@@ -126,7 +126,8 @@ export async function setTechnicianActive(tech: Technician, active: boolean): Pr
 
 /** Records one GPS position for the signed-in technician — only while on shift. */
 export async function recordShiftPing(tech: Technician, now: Date = new Date()): Promise<boolean> {
-  if (!tech.active || !isOnShift(SHIFTS[tech.shiftId], now)) return false;
+  // Demo accounts use the simulated route, so they never share the device's real position.
+  if (tech.demo || !tech.active || !isOnShift(SHIFTS[tech.shiftId], now)) return false;
   try {
     const fix = await requestFix(8000);
     await repo.addPing({ technicianId: tech.id, lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, at: fix.timestamp });
@@ -177,8 +178,9 @@ function toEvent(payload: SosPayload, result: SosResult, attempts: number): SosE
 }
 
 /** Trigger an SOS: GPS → walk the channel chain → persist the outcome. */
-export async function triggerSos(): Promise<SosEvent> {
-  const fix = await bestFix(4000);
+export async function triggerSos(override?: GeoFix | null): Promise<SosEvent> {
+  // A demo account on shift sends its simulated position; otherwise the device GPS.
+  const fix = override !== undefined ? override : await bestFix(4000);
   const payload: SosPayload = {
     id: sosId(),
     createdAt: new Date().toISOString(),

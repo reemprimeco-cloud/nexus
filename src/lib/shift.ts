@@ -19,7 +19,8 @@ export const SHIFTS: Record<ShiftId, ShiftDef> = {
   A: { id: 'A', days: [0, 1, 2, 3, 4], start: 6 * 60, end: 14 * 60 },
   B: { id: 'B', days: [0, 1, 2, 3, 4], start: 14 * 60, end: 22 * 60 },
   C: { id: 'C', days: [0, 1, 2, 3, 4], start: 22 * 60, end: 6 * 60 },
-  W: { id: 'W', days: [5, 6], start: 6 * 60, end: 22 * 60 },
+  W: { id: 'W', days: [5, 6], start: 6 * 60, end: 18 * 60 },
+  N: { id: 'N', days: [5, 6], start: 18 * 60, end: 6 * 60 },
 };
 export const SHIFT_IDS = Object.keys(SHIFTS) as ShiftId[];
 

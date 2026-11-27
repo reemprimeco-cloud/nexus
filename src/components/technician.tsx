@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import type { CircuitView } from '../hooks/useNexusData';
 import type { GpsState } from '../hooks/useGps';
 import { fmt, fmtCoords, fmtDateTime } from '../lib/format';
-import { bestFix, haversineKm } from '../lib/geo';
+import { bestFix, haversineKm, type GeoFix } from '../lib/geo';
 import { submitReading, syncPending, triggerSos } from '../services/nexus';
 import { useApp } from '../state/app';
 import { setSignal, useSignal } from '../state/signal';
@@ -107,8 +107,9 @@ export function ReadingForm({ circuits, selectedId, onSelect, gps }: { circuits:
     setBusy(true);
     setNotice(null);
     try {
-      const fix = await bestFix(5000); // GPS stamp — needs no network
-      if (fix) gps.setFix(fix);
+      // GPS stamp — needs no network. Demo accounts on shift use their simulated position.
+      const fix = gps.simulated ? gps.fix : await bestFix(5000);
+      if (fix && !gps.simulated) gps.setFix(fix);
       await submitReading({
         assetId: circuit.asset.id,
         date: new Date().toISOString(),
@@ -228,7 +229,7 @@ export function GpsCard({ gps, target }: { gps: GpsState; target?: CircuitView }
               </div>
             )}
             <div className="col-span-2">
-              <span className={fix.source === 'gps' ? 'pill-ok' : 'pill-warning'}>{t(`gps.source.${fix.source}`)}</span>
+              <span className={fix.source === 'gps' ? 'pill-ok' : fix.source === 'simulated' ? 'pill-info' : 'pill-warning'}>{t(`gps.source.${fix.source}`)}</span>
             </div>
           </dl>
         ) : (
@@ -266,7 +267,9 @@ function SosSummary({ event }: { event: SosEvent }) {
   );
 }
 
-export function useSos() {
+export function useSos(simulatedFix: GeoFix | null = null) {
+  const simulated = useRef(simulatedFix);
+  simulated.current = simulatedFix;
   const [phase, setPhase] = useState<SosPhase>({ step: 'idle' });
   const sending = useRef(false);
 
@@ -275,7 +278,7 @@ export function useSos() {
     sending.current = true;
     setPhase({ step: 'sending' });
     try {
-      setPhase({ step: 'result', event: await triggerSos() });
+      setPhase({ step: 'result', event: await triggerSos(simulated.current ?? undefined) });
     } catch {
       setPhase({ step: 'error' });
     } finally {

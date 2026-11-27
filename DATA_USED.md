@@ -101,17 +101,24 @@ Thresholds are demo values, held in one object so they can be tuned to KGOC's in
 
 | Employee ID | Name | Field | Shift | Monthly target | Nov 2026 readings |
 |---|---|---|---|---|---|
-| 100001 | أحمد | Wafra | Morning, Sun–Thu | 30 | 22 (2 pending sync) |
-| 100002 | فهد | Wafra | Evening, Sun–Thu | 25 | 27 |
-| 100003 | عبدالله | Khafji | Morning, Sun–Thu | 20 | 16 |
-| 100004 | خالد | Khafji | Night, Sun–Thu | 15 | 9 |
-| 100005 | محمد | Wafra | Weekend, Fri–Sat | 12 | 10 |
-| 100006 | يوسف | Wafra | Morning, Sun–Thu (disabled) | 30 | 3 |
+| 100001 | أحمد | Wafra | Morning 06–14, Sun–Thu | 30 | 22 (2 pending sync) |
+| 100003 | عبدالله | Khafji | Morning 06–14, Sun–Thu | 20 | 14 |
+| 100002 | فهد | Wafra | Evening 14–22, Sun–Thu | 25 | 27 |
+| 100007 | سعد | Khafji | Evening 14–22, Sun–Thu | 10 | 6 |
+| 100004 | خالد | Khafji | Night 22–06, Sun–Thu | 15 | 7 |
+| 100008 | ناصر | Wafra | Night 22–06, Sun–Thu | 15 | 12 |
+| 100005 | محمد | Wafra | Weekend day 06–18, Fri–Sat | 12 | 10 |
+| 100009 | بدر | Wafra | Weekend day 06–18, Fri–Sat | 10 | 8 |
+| 100010 | علي | Wafra | Weekend night 18–06, Fri–Sat | 10 | 8 |
+| 100011 | حمد | Khafji | Weekend night 18–06, Fri–Sat | 8 | 3 |
+| 100006 | يوسف | Wafra | Morning, Sun–Thu (account disabled) | 30 | 3 |
+
+- The roster puts two active technicians on every shift, so at least two are on duty at every hour of the week (checked by a unit test).
 
 - Technicians are identified by a first name only; names and phone numbers are invented and are not real employees.
 - Every seeded account's password is `tech-demo` (stored hashed).
 - Their November readings land only on circuits with no deliberate anomaly, one reading per circuit, and continue each circuit's own wall-loss trend, so they do not change any circuit's status.
-- Positions of seeded technicians during their shift are simulated: a deterministic route that spends 35 minutes at a circuit and 20 minutes driving to the next, within their field. They are labelled "simulated" in the app.
+- Positions of seeded technicians during their shift are simulated: a deterministic route that spends 35 minutes at a circuit and 20 minutes driving to the next, within their field. The position is computed from the clock alone, so the technician's screen and the manager's screen show the same coordinates at the same moment on any device, refreshed every 5 seconds. Demo accounts never send the device's real GPS. Positions are labelled "simulated" in the app.
 
 ## 9. Stubs — what is simulated
 

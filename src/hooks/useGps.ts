@@ -7,6 +7,8 @@ export interface GpsState {
   error: GeoErrorCode | null;
   refresh: () => Promise<GeoFix | null>;
   setFix: (fix: GeoFix | null) => void;
+  /** True when `fix` is a demo account's simulated position rather than the device GPS. */
+  simulated?: boolean;
 }
 
 /** Device position with last-known fallback. Works with the network off. */

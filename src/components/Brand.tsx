@@ -7,7 +7,7 @@ import { useId } from 'react';
 import { useApp } from '../state/app';
 
 /** Shown in the footer so a stale deployment or cached copy is easy to spot. */
-export const APP_VERSION = '0.5.1';
+export const APP_VERSION = '0.6';
 
 export const BRAND = { violet: '#8B5CF6', cyan: '#22D3EE', navy: '#0B1220' } as const;
 

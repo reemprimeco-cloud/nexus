@@ -30,7 +30,7 @@ describe('technician location (shift only)', () => {
       { id: 'b', technicianId: '100001', lat: 28.6201, lng: 47.9301, accuracy: 5, at: '2026-11-26T04:50:00Z' },
       { id: 'old', technicianId: '100001', lat: 1, lng: 1, accuracy: 5, at: '2026-11-25T10:00:00Z' }, // previous shift
     ];
-    const live = techLive(tech, sites, pings, thu0800);
+    const live = techLive({ ...tech, demo: false }, sites, pings, thu0800);
     expect(live.source).toBe('device');
     expect(live.trail).toHaveLength(2);
     expect(live.nearest?.id).toBe('WF-2');
@@ -41,6 +41,14 @@ describe('technician location (shift only)', () => {
     expect(live.trail.length).toBeGreaterThan(10);
     expect(demoTrail(tech.id, sites, new Date('2026-11-26T03:00:00Z'), thu0800)).toEqual(live.trail);
     expect(techLive({ ...tech, demo: false }, sites, [], thu0800).position).toBeNull();
+  });
+  it('demo position is a pure function of time: same answer on every device, moving continuously', () => {
+    const a = techLive(tech, sites, [], new Date('2026-11-26T05:50:00Z'));
+    const b = techLive(tech, sites, [], new Date('2026-11-26T05:50:00Z'));
+    expect(a.position).toEqual(b.position);
+    const later = techLive(tech, sites, [], new Date('2026-11-26T05:50:20Z')); // 20 s later, mid-drive
+    expect(later.position).not.toEqual(a.position);
+    expect(later.position?.at).toBe('2026-11-26T05:50:20.000Z');
   });
 });
 

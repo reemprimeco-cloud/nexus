@@ -51,8 +51,9 @@ Every circuit is re-evaluated on each data change (and once a minute). Alerts, e
 - **Reports per technician:** readings this month / last 7 days / today, circuits inspected, findings on circuits that are now critical or warning, pending sync, last reading, a 14-day activity chart and recent readings. Every field reading is stamped with the technician who took it.
 - **Monthly target:** progress bar per technician and for the team.
 - **Location during shift only:** the technician's device reports its GPS position every 5 minutes while they are on shift (Kuwait time); the technician sees a banner saying so. The manager sees the team map and each technician's route since the shift started. Outside the shift no location is recorded or shown.
-- Seeded with six synthetic technicians (one disabled). Shift presets: morning 06:00–14:00 and evening 14:00–22:00 Sun–Thu, night 22:00–06:00 Sun–Thu, weekend 06:00–22:00 Fri–Sat.
-- **Demo limits:** with no backend, accounts and positions live on one device. A technician's real position reaches the manager only when both use the same device; seeded accounts show a clearly labelled simulated route instead. Phase 2 sends positions and accounts through the server.
+- Seeded with eleven synthetic technicians (one disabled), two per shift, so at least two are on duty at every hour. Shifts: morning 06:00–14:00, evening 14:00–22:00 and night 22:00–06:00 Sun–Thu; weekend day 06:00–18:00 and weekend night 18:00–06:00 Fri–Sat.
+- **Live simulated position (demo accounts):** computed from the clock, so the technician's own screen and the manager's screen show the same coordinates at the same moment on any device, updated every 5 seconds. Readings and SOS from a demo account use that position too.
+- **Demo limits:** with no backend, accounts and positions live on one device. A technician's real position reaches the manager only when both use the same device; seeded accounts use a clearly labelled simulated route, which needs no server to stay in sync. Phase 2 sends positions and accounts through the server.
 
 Supporting UI: KPI tiles, readings table, thickness-trend chart, dosing chart, and an offline asset map drawn from stored coordinates.
 

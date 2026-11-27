@@ -1,9 +1,10 @@
 /**
  * Where a technician is during their shift — pure.
  *
- * Positions come from the technician's own device (stored pings). Seeded demo
- * accounts that have no device pings for the current shift get a simulated
- * route between circuits in their field, clearly flagged as simulated.
+ * Demo accounts always get a simulated route between circuits in their field.
+ * It is computed from the clock alone, so the technician's own screen and the
+ * manager's screen show the same position at the same moment on any device.
+ * Other accounts use the positions their device reported (stored pings).
  * Outside the shift nothing is returned: location is shown during working
  * hours only.
  */
@@ -57,10 +58,13 @@ export function demoTrail(techId: string, sites: readonly Asset[], shiftStart: D
       at: new Date(shiftStart.getTime() + min * 60_000).toISOString(),
     };
   };
-  const total = Math.floor((now.getTime() - shiftStart.getTime()) / 60_000);
+  // Fractional minutes so the current point moves continuously ("live").
+  const total = (now.getTime() - shiftStart.getTime()) / 60_000;
   const points: TrailPoint[] = [];
   for (let m = 0; m < total; m += stepMin) points.push(at(m));
-  points.push(at(total));
+  const current = at(total);
+  current.at = now.toISOString();
+  points.push(current);
   return points;
 }
 
@@ -70,24 +74,27 @@ export function techLive(tech: Technician, assets: readonly Asset[], pings: read
   const shiftStart = currentShiftStart(SHIFTS[tech.shiftId], now);
   if (!shiftStart) return { state: 'off', shiftStart: null, ...none };
 
+  if (tech.demo) {
+    const trail = demoTrail(tech.id, assets.filter((a) => a.field === tech.field), shiftStart, now);
+    const position = trail[trail.length - 1] ?? null;
+    return { state: 'on', shiftStart, position, source: position ? 'simulated' : null, trail, nearest: nearestCircuit(position, assets) };
+  }
+
   const fromDevice = pings
     .filter((p) => p.technicianId === tech.id && new Date(p.at) >= shiftStart && new Date(p.at) <= now)
     .sort((a, b) => a.at.localeCompare(b.at))
     .map((p) => ({ lat: p.lat, lng: p.lng, at: p.at }));
 
-  let trail: TrailPoint[] = fromDevice;
-  let source: TechLive['source'] = fromDevice.length ? 'device' : null;
-  if (!fromDevice.length && tech.demo) {
-    trail = demoTrail(tech.id, assets.filter((a) => a.field === tech.field), shiftStart, now);
-    source = trail.length ? 'simulated' : null;
-  }
-  const position = trail[trail.length - 1] ?? null;
+  const position = fromDevice[fromDevice.length - 1] ?? null;
+  return { state: 'on', shiftStart, position, source: position ? 'device' : null, trail: fromDevice, nearest: nearestCircuit(position, assets) };
+}
+
+function nearestCircuit(position: TrailPoint | null, assets: readonly Asset[]): TechLive['nearest'] {
+  if (!position) return null;
   let nearest: TechLive['nearest'] = null;
-  if (position) {
-    for (const a of assets) {
-      const km = haversineKm(position, a);
-      if (!nearest || km < nearest.km) nearest = { id: a.id, km };
-    }
+  for (const a of assets) {
+    const km = haversineKm(position, a);
+    if (!nearest || km < nearest.km) nearest = { id: a.id, km };
   }
-  return { state: 'on', shiftStart, position, source, trail, nearest };
+  return nearest;
 }

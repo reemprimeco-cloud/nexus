@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { fmt, fmtCoords } from '../lib/format';
+import type { GeoFix } from '../lib/geo';
+import { techLive, type TechLive } from '../lib/techLive';
+import { Num } from '../components/ui';
 import { useNow } from '../hooks/useNow';
 import { isOnShift, SHIFTS } from '../lib/shift';
 import { recordShiftPing } from '../services/nexus';
@@ -27,16 +31,28 @@ function useShiftReporting(tech: TechnicianAccount | undefined): boolean {
   return onShift;
 }
 
-function ShiftBanner({ tech, onShift }: { tech: TechnicianAccount; onShift: boolean }) {
+function ShiftBanner({ tech, onShift, live }: { tech: TechnicianAccount; onShift: boolean; live: TechLive | null }) {
   const { t } = useApp();
+  const pos = live?.position;
   return (
     <div className={`card flex items-start gap-3 px-4 py-3 ${onShift ? 'border-ok/30' : ''}`} role="status">
       <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ${onShift ? 'bg-ok/10 text-ok-fg' : 'bg-surface-2 text-muted'}`} aria-hidden="true"><Icon name="pin" size={16} /></span>
       <div className="min-w-0 text-sm">
         <p className="font-semibold">{t('shiftBanner.hello', { name: tech.name })}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted">
-          {onShift ? t('shiftBanner.on', { shift: t(`shift.${tech.shiftId}`) }) : t('shiftBanner.off', { shift: t(`shift.${tech.shiftId}`) })}
+          {!onShift ? t('shiftBanner.off', { shift: t(`shift.${tech.shiftId}`) })
+            : tech.demo ? t('shiftBanner.onDemo', { shift: t(`shift.${tech.shiftId}`) })
+            : t('shiftBanner.on', { shift: t(`shift.${tech.shiftId}`) })}
         </p>
+        {pos && (
+          <div className="mt-2 rounded-xl bg-surface-2 px-3 py-2" aria-live="off">
+            <p className="text-xs text-muted">{t('shiftBanner.livePos')}</p>
+            <p className="text-base font-semibold"><Num>{fmtCoords(pos.lat, pos.lng)}</Num></p>
+            {live?.nearest && (
+              <p className="text-xs text-muted">{t('team.near', { id: `\u2066${live.nearest.id}\u2069`, km: `\u2066${fmt(live.nearest.km, 1)}\u2069` })}</p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -47,8 +63,22 @@ export default function Technician() {
   const data = useNexusData();
   const me = data.technicians.find((x) => x.id === userId);
   const onShift = useShiftReporting(me);
-  const gps = useGps();
-  const sos = useSos();
+  const deviceGps = useGps();
+
+  // Demo accounts on shift: a simulated position computed from the clock, so this
+  // screen and the manager's screen show the same coordinates at the same moment.
+  const now = useNow(5_000);
+  const assets = useMemo(() => data.circuits.map((c) => c.asset), [data.circuits]);
+  const live = useMemo(() => (me?.demo ? techLive(me, assets, [], now) : null), [me, assets, now]);
+  const simFix = useMemo<GeoFix | null>(
+    () => (live?.position ? { lat: live.position.lat, lng: live.position.lng, accuracy: null, timestamp: live.position.at, source: 'simulated' } : null),
+    [live],
+  );
+  const gps = useMemo(
+    () => (simFix ? { ...deviceGps, fix: simFix, error: null, locating: false, refresh: async () => simFix, setFix: () => undefined, simulated: true } : deviceGps),
+    [simFix, deviceGps],
+  );
+  const sos = useSos(simFix);
   const [tab, setTab] = useState<Tab>('reading');
   const [selected, setSelected] = useState('');
 
@@ -78,7 +108,7 @@ export default function Technician() {
       {data.status === 'ready' && tab === 'reading' && (
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-4">
-            {me && <ShiftBanner tech={me} onShift={onShift} />}
+            {me && <ShiftBanner tech={me} onShift={onShift} live={live} />}
             <SyncBar pending={data.pendingCount} />
             <ReadingForm circuits={data.circuits} selectedId={selected} onSelect={setSelected} gps={gps} />
           </div>

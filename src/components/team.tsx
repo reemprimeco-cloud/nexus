@@ -88,20 +88,37 @@ function TeamMap({ rows, circuits, onSelect }: { rows: Row[]; circuits: CircuitV
     if (places.current) drawPlaceLabels(places.current, lang);
   }, [lang]);
 
+  // Markers are kept and moved, so live updates do not flicker.
+  const markers = useRef(new Map<string, L.Marker>());
   useEffect(() => {
     const layer = people.current;
     if (!layer) return;
-    layer.clearLayers();
+    const seen = new Set<string>();
     for (const { tech, live } of rows) {
       if (!live.position) continue;
-      const marker = L.marker([live.position.lat, live.position.lng], {
-        title: tech.name,
-        icon: L.divIcon({ className: `nexus-tech${live.source === 'simulated' ? ' sim' : ''}`, html: `<span>${initials(tech.name)}</span>`, iconSize: [0, 0] }),
-      }).addTo(layer);
-      marker.bindTooltip(`${tech.name} · ${live.nearest ? t('team.near', { id: live.nearest.id, km: fmt(live.nearest.km, 1) }) : ''}`, { direction: 'top', offset: [0, -18], className: 'nexus-tip' });
-      marker.on('click', () => select.current(tech.id));
+      seen.add(tech.id);
+      const label = `${tech.name} · ${fmtCoords(live.position.lat, live.position.lng)}`;
+      let marker = markers.current.get(tech.id);
+      if (!marker) {
+        marker = L.marker([live.position.lat, live.position.lng], {
+          title: tech.name,
+          icon: L.divIcon({ className: `nexus-tech${live.source === 'simulated' ? ' sim' : ''}`, html: `<span>${initials(tech.name)}</span>`, iconSize: [0, 0] }),
+        }).addTo(layer);
+        marker.bindTooltip(label, { direction: 'top', offset: [0, -18], className: 'nexus-tip' });
+        marker.on('click', () => select.current(tech.id));
+        markers.current.set(tech.id, marker);
+      } else {
+        marker.setLatLng([live.position.lat, live.position.lng]);
+        marker.setTooltipContent(label);
+      }
     }
-  }, [rows, t]);
+    for (const [id, marker] of markers.current) {
+      if (!seen.has(id)) {
+        marker.remove();
+        markers.current.delete(id);
+      }
+    }
+  }, [rows]);
 
   return (
     <div className="relative isolate z-0 overflow-hidden rounded-xl border border-line">
@@ -381,7 +398,7 @@ export function TeamPage({ circuits, technicians, readings, pings }: {
   circuits: CircuitView[]; technicians: Technician[]; readings: Reading[]; pings: LocationPing[];
 }) {
   const { t } = useApp();
-  const now = useNow(60_000);
+  const now = useNow(5_000);
   const [detail, setDetail] = useState<string | null>(null);
   const [form, setForm] = useState<{ tech: Technician | null } | null>(null);
 
@@ -450,6 +467,9 @@ export function TeamPage({ circuits, technicians, readings, pings }: {
                         <span>{t('team.monthProgress', { n: stats.monthCount, target: stats.target })}</span>
                         {live.position && <span>{live.nearest ? t('team.near', { id: `⁦${live.nearest.id}⁩`, km: `⁦${fmt(live.nearest.km, 1)}⁩` }) : ''} · {ago(live.position.at, now, t)}</span>}
                       </span>
+                      {live.position && (
+                        <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-fg"><Icon name="pin" size={12} /><Num>{fmtCoords(live.position.lat, live.position.lng)}</Num></span>
+                      )}
                     </span>
                   </button>
                 </li>

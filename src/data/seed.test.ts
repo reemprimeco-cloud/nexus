@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateSeed } from './seed';
+import { isOnShift, SHIFTS } from '../lib/shift';
 import { analyzeCircuit } from '../lib/corrosion';
 import { evaluateCircuit, statusFromAlerts } from '../lib/alerts';
 
@@ -37,12 +38,12 @@ describe('synthetic seed', () => {
     for (const r of field) expect(r.lat).not.toBeNull();
   });
   it('has six technicians with November readings that do not change any circuit status', () => {
-    expect(seed.technicians).toHaveLength(6);
+    expect(seed.technicians).toHaveLength(11);
     expect(seed.technicians.filter((t) => !t.active)).toHaveLength(1);
     const field = seed.readings.filter((r) => r.source === 'field');
     expect(field.every((r) => r.technicianId !== null)).toBe(true);
     const byTech = (id: string) => field.filter((r) => r.technicianId === id).length;
-    expect([byTech('100001'), byTech('100002'), byTech('100003'), byTech('100004'), byTech('100005'), byTech('100006')]).toEqual([22, 27, 16, 9, 10, 3]);
+    expect(seed.technicians.map((t) => byTech(t.id))).toEqual([22, 27, 14, 7, 10, 3, 6, 12, 8, 8, 3]);
     // technicians stay in their own field and only take one reading per circuit
     for (const r of field.filter((x) => !x.id.endsWith('-field-1'))) {
       const tech = seed.technicians.find((t) => t.id === r.technicianId)!;
@@ -50,6 +51,15 @@ describe('synthetic seed', () => {
       expect(view(r.assetId).status).toBe('healthy');
     }
     expect(new Set(field.map((r) => r.assetId)).size).toBe(field.length);
+  });
+  it('keeps at least two active technicians on shift at every hour of the week', () => {
+    const active = seed.technicians.filter((t) => t.active);
+    const start = Date.parse('2026-11-22T00:00:00Z'); // a full Kuwait week, Sunday onwards
+    for (let m = 0; m < 7 * 24 * 60; m += 15) {
+      const now = new Date(start + m * 60_000);
+      const on = active.filter((t) => isOnShift(SHIFTS[t.shiftId], now)).length;
+      expect(on, now.toISOString()).toBeGreaterThanOrEqual(2);
+    }
   });
   it('is deterministic', () => {
     expect(generateSeed()).toEqual(seed);

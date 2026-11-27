@@ -93,7 +93,8 @@ export interface Alert {
 export type SosChannel = 'api' | 'sms' | 'satellite';
 /** api → delivered, sms → submitted, satellite → transmitted, none → queued. */
 export type SosStatus = 'delivered' | 'submitted' | 'transmitted' | 'queued';
-export type LocationSource = 'gps' | 'last-known' | 'none';
+/** 'simulated' = demo account's simulated route (same on every device). */
+export type LocationSource = 'gps' | 'last-known' | 'simulated' | 'none';
 
 export interface SosEvent {
   id: string;
@@ -112,7 +113,7 @@ export interface SosEvent {
 }
 
 /** Shift presets (Kuwait time). See src/lib/shift.ts. */
-export type ShiftId = 'A' | 'B' | 'C' | 'W';
+export type ShiftId = 'A' | 'B' | 'C' | 'W' | 'N';
 
 export interface Technician {
   /** Employee ID — 6 digits, also the sign-in username. */

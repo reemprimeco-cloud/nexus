@@ -29,7 +29,7 @@ export interface SeedData {
   technicians: SeedTechnician[];
 }
 
-export const SEED_VERSION = 4;
+export const SEED_VERSION = 5;
 export const WAFRA_BASE = { lat: 28.5894, lng: 47.8886 };
 /** Fabricated offshore centre point for the Khafji cluster. */
 export const KHAFJI_BASE = { lat: 28.47, lng: 48.78 };
@@ -320,6 +320,11 @@ export const SEED_TECHNICIANS: readonly SeedTechnician[] = [
   { id: '100004', name: 'خالد', phone: '55045673', field: 'Khafji', shiftId: 'C', monthlyTarget: 15 },
   { id: '100005', name: 'محمد', phone: '66056784', field: 'Wafra', shiftId: 'W', monthlyTarget: 12 },
   { id: '100006', name: 'يوسف', phone: null, field: 'Wafra', shiftId: 'A', monthlyTarget: 30, active: false },
+  { id: '100007', name: 'سعد', phone: '99067895', field: 'Khafji', shiftId: 'B', monthlyTarget: 10 },
+  { id: '100008', name: 'ناصر', phone: '55078906', field: 'Wafra', shiftId: 'C', monthlyTarget: 15 },
+  { id: '100009', name: 'بدر', phone: '66089017', field: 'Wafra', shiftId: 'W', monthlyTarget: 10 },
+  { id: '100010', name: 'علي', phone: '99090128', field: 'Wafra', shiftId: 'N', monthlyTarget: 10 },
+  { id: '100011', name: 'حمد', phone: '55001239', field: 'Khafji', shiftId: 'N', monthlyTarget: 8 },
 ].map((t) => ({
   active: true,
   ...t,
@@ -335,10 +340,15 @@ export const SEED_TECHNICIANS: readonly SeedTechnician[] = [
 const TECH_PLAN: ReadonlyArray<{ tech: string; count: number; lastDay?: number }> = [
   { tech: '100001', count: 18 },
   { tech: '100002', count: 27 },
-  { tech: '100003', count: 14 },
-  { tech: '100004', count: 9 },
+  { tech: '100003', count: 12 },
+  { tech: '100004', count: 7 },
   { tech: '100005', count: 10 },
   { tech: '100006', count: 3, lastDay: 5 }, // account disabled early in the month
+  { tech: '100007', count: 6 },
+  { tech: '100008', count: 12 },
+  { tech: '100009', count: 8 },
+  { tech: '100010', count: 8 },
+  { tech: '100011', count: 3 },
 ];
 
 /** Each reading continues its circuit's own wall-loss trend, so it does not change the circuit's status. */

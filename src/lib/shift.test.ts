@@ -19,9 +19,12 @@ describe('shifts (Kuwait time)', () => {
     expect(isOnShift(SHIFTS.C, at('2026-11-27T20:00:00Z'))).toBe(false); // Fri 23:00 — not a working night
     expect(isOnShift(SHIFTS.C, at('2026-11-29T01:00:00Z'))).toBe(false); // Sun 04:00 — Saturday night is off
   });
-  it('weekend shift: Fri–Sat 06:00–22:00', () => {
-    expect(isOnShift(SHIFTS.W, at('2026-11-27T09:00:00Z'))).toBe(true);
-    expect(isOnShift(SHIFTS.W, at('2026-11-26T09:00:00Z'))).toBe(false);
+  it('weekend shifts: day Fri–Sat 06:00–18:00, night Fri–Sat 18:00–06:00', () => {
+    expect(isOnShift(SHIFTS.W, at('2026-11-27T09:00:00Z'))).toBe(true); // Fri 12:00
+    expect(isOnShift(SHIFTS.W, at('2026-11-26T09:00:00Z'))).toBe(false); // Thu
+    expect(isOnShift(SHIFTS.N, at('2026-11-27T17:00:00Z'))).toBe(true); // Fri 20:00
+    expect(isOnShift(SHIFTS.N, at('2026-11-29T00:00:00Z'))).toBe(true); // Sun 03:00, Saturday's night
+    expect(isOnShift(SHIFTS.N, at('2026-11-29T04:00:00Z'))).toBe(false); // Sun 07:00
   });
   it('day key follows Kuwait midnight', () => {
     expect(kuwaitDayKey('2026-11-26T20:59:00Z')).toBe('2026-11-26');
