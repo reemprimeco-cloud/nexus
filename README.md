@@ -45,6 +45,15 @@ Every circuit is re-evaluated on each data change (and once a minute). Alerts, e
 
 `dose (L/day) = flow rate (m³/day) × target (ppm) × 0.001`. Edit flow rate, target ppm or injected volume and the required dose, achieved concentration and deficit recompute as you type. *Apply* stores the values and re-runs the alerts.
 
+### Supporting: technician management (Manager → Team)
+
+- **Accounts:** add a technician (name, 6-digit employee ID used to sign in, Kuwaiti mobile, field, shift, monthly target, password), edit, reset the password, disable or re-enable. Passwords are stored as PBKDF2-SHA256 hashes, never in plain text; a disabled account cannot sign in.
+- **Reports per technician:** readings this month / last 7 days / today, circuits inspected, findings on circuits that are now critical or warning, pending sync, last reading, a 14-day activity chart and recent readings. Every field reading is stamped with the technician who took it.
+- **Monthly target:** progress bar per technician and for the team.
+- **Location during shift only:** the technician's device reports its GPS position every 5 minutes while they are on shift (Kuwait time); the technician sees a banner saying so. The manager sees the team map and each technician's route since the shift started. Outside the shift no location is recorded or shown.
+- Seeded with six synthetic technicians (one disabled). Shift presets: morning 06:00–14:00 and evening 14:00–22:00 Sun–Thu, night 22:00–06:00 Sun–Thu, weekend 06:00–22:00 Fri–Sat.
+- **Demo limits:** with no backend, accounts and positions live on one device. A technician's real position reaches the manager only when both use the same device; seeded accounts show a clearly labelled simulated route instead. Phase 2 sends positions and accounts through the server.
+
 Supporting UI: KPI tiles, readings table, thickness-trend chart, dosing chart, and an offline asset map drawn from stored coordinates.
 
 ## Demo script
@@ -155,6 +164,14 @@ Both integrations are Phase 2; nothing in the MVP connects to either system.
 `الجرعة (لتر/يوم) = معدل التدفق (م³/يوم) × التركيز المستهدف (ppm) × 0.001`. عدّل التدفق أو التركيز المستهدف أو الكمية المحقونة، فتُحسب الجرعة المطلوبة والتركيز المتحقق والعجز أثناء الكتابة. زر «تطبيق» يحفظ القيم ويعيد تقييم التنبيهات.
 
 واجهات مساندة: بطاقات المؤشرات، جدول القراءات، مخطط اتجاه السماكة، مخطط الحقن، وخريطة أصول تعمل بدون اتصال من الإحداثيات المخزّنة.
+
+### مساند: إدارة الفنيين (المدير ← الفنيون)
+
+- **الحسابات:** إضافة فني (الاسم، الرقم الوظيفي من 6 أرقام للدخول، الهاتف، الحقل، الدوام، الهدف الشهري، كلمة المرور)، تعديله، تغيير كلمة المرور، تعطيل الحساب وتفعيله. كلمات المرور مخزّنة مشفّرة وليست نصاً صريحاً.
+- **تقارير كل فني:** قراءات الشهر وآخر 7 أيام واليوم، الدوائر المفحوصة، الملاحظات الحرجة والتحذيرية، القراءات غير المتزامنة، آخر قراءة، مخطط نشاط 14 يوماً، وآخر القراءات. كل قراءة ميدانية تُسجّل باسم الفني الذي أخذها.
+- **الهدف الشهري:** شريط إنجاز لكل فني وللفريق.
+- **الموقع أثناء الدوام فقط:** جهاز الفني يرسل موقعه كل 5 دقائق أثناء دوامه بتوقيت الكويت، ويظهر له تنبيه بذلك. يرى المدير خريطة الفريق ومسار كل فني منذ بداية الدوام، ولا يُسجّل أو يُعرض أي موقع خارج الدوام.
+- **حدود العرض التجريبي:** بدون خادم تبقى الحسابات والمواقع على جهاز واحد؛ الحسابات التجريبية تعرض مساراً محاكى مُعلَّماً بوضوح. المرحلة الثانية تنقلها عبر الخادم.
 
 ## البنية
 

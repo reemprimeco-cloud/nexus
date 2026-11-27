@@ -5,7 +5,8 @@ import { DoneBy, NexusLockup } from '../components/Brand';
 import { HOSTED, Logo } from '../components/Logo';
 import { Icon, Num } from '../components/ui';
 import { useApp } from '../state/app';
-import { authenticate, DEMO_ACCOUNTS, type DemoAccount } from '../state/demoAuth';
+import { signInWith } from '../services/nexus';
+import { DEMO_ACCOUNTS, type DemoAccount } from '../state/demoAuth';
 
 export default function Login() {
   const { t, signIn } = useApp();
@@ -13,22 +14,31 @@ export default function Login() {
   const uid = useId();
   const [employeeId, setEmployeeId] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'invalid' | 'disabled' | 'failed' | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const role = authenticate(employeeId, password);
-    if (!role) {
-      setError(true);
-      return;
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await signInWith(employeeId, password);
+      if (!result.ok) {
+        setError(result.reason);
+        return;
+      }
+      signIn(result.role, result.id);
+      navigate(`/${result.role}`, { replace: true });
+    } catch {
+      setError('failed');
+    } finally {
+      setBusy(false);
     }
-    signIn(role);
-    navigate(`/${role}`, { replace: true });
   };
   const fill = (a: DemoAccount) => {
     setEmployeeId(a.employeeId);
     setPassword(a.password);
-    setError(false);
+    setError(null);
   };
 
   return (
@@ -45,23 +55,23 @@ export default function Login() {
           </span>
         </div>
 
-        <form className="card space-y-4 p-5 text-fg" onSubmit={submit} noValidate>
+        <form className="card space-y-4 p-5 text-fg" onSubmit={(e) => void submit(e)} noValidate>
           <div>
             <label className="label" htmlFor={`${uid}-id`}>{t('login.employeeId')}</label>
             <input
               id={`${uid}-id`} className="input num" style={{ display: 'block' }} inputMode="numeric" autoComplete="username" placeholder="000000"
-              value={employeeId} onChange={(e) => { setEmployeeId(e.target.value); setError(false); }} aria-invalid={error || undefined}
+              value={employeeId} onChange={(e) => { setEmployeeId(e.target.value); setError(null); }} aria-invalid={error === 'invalid' || undefined}
             />
           </div>
           <div>
             <label className="label" htmlFor={`${uid}-pw`}>{t('login.password')}</label>
             <input
               id={`${uid}-pw`} className="input" dir="ltr" type="password" autoComplete="current-password" placeholder="••••••••"
-              value={password} onChange={(e) => { setPassword(e.target.value); setError(false); }} aria-invalid={error || undefined}
+              value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} aria-invalid={error === 'invalid' || undefined}
             />
           </div>
-          <p className="min-h-[1.25rem] text-sm font-medium text-danger-fg" role="alert">{error ? t('login.invalid') : ''}</p>
-          <button type="submit" className="btn w-full bg-[#7C3AED] text-white hover:brightness-110">{t('login.signIn')}</button>
+          <p className="min-h-[1.25rem] text-sm font-medium text-danger-fg" role="alert">{error === 'invalid' ? t('login.invalid') : error === 'disabled' ? t('login.disabled') : error === 'failed' ? t('common.errorTitle') : ''}</p>
+          <button type="submit" className="btn w-full bg-[#7C3AED] text-white hover:brightness-110" disabled={busy}>{busy ? t('login.checking') : t('login.signIn')}</button>
 
           <fieldset className="rounded-xl bg-surface-2 p-3">
             <legend className="sr-only">{t('login.demoAccounts')}</legend>

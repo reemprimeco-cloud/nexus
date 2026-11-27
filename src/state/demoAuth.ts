@@ -1,7 +1,7 @@
 /**
- * DEMO accounts for testing the sign-in flow. This is NOT security: the
- * credentials ship in the client bundle and are shown on the login page.
- * Phase 2 replaces `authenticate` with a call to the real identity provider.
+ * Demo sign-in data. Technician accounts live in the store (managed by the
+ * manager, passwords hashed); the manager account is a fixed demo account.
+ * None of this is server-side security — Phase 2 moves sign-in to a server.
  */
 import type { Role } from '../types';
 
@@ -11,12 +11,10 @@ export interface DemoAccount {
   role: Role;
 }
 
+export const DEMO_MANAGER: DemoAccount = { employeeId: '200001', password: 'manager-demo', role: 'manager' };
+
+/** Shown on the sign-in page so testers can fill them in. */
 export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
   { employeeId: '100001', password: 'tech-demo', role: 'technician' },
-  { employeeId: '200001', password: 'manager-demo', role: 'manager' },
+  DEMO_MANAGER,
 ];
-
-export function authenticate(employeeId: string, password: string): Role | null {
-  const match = DEMO_ACCOUNTS.find((a) => a.employeeId === employeeId.trim() && a.password === password);
-  return match ? match.role : null;
-}

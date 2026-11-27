@@ -3,9 +3,9 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { repo } from '../data';
 import { prioritize, statusFromAlerts } from '../lib/alerts';
 import { analyzeCircuit, dosingStatus, sortReadings, type CircuitAnalysis, type DosingResult } from '../lib/corrosion';
-import { bootstrap, recomputeAlerts, retryQueuedSos, syncPending } from '../services/nexus';
+import { ensureReady, recomputeAlerts, retryQueuedSos, syncPending } from '../services/nexus';
 import { subscribeSignal } from '../state/signal';
-import type { Alert, Asset, CircuitStatus, Dosing, Reading, SosEvent } from '../types';
+import type { Alert, Asset, CircuitStatus, Dosing, LocationPing, Reading, SosEvent, Technician } from '../types';
 
 interface Snapshot {
   status: 'loading' | 'ready' | 'error';
@@ -15,9 +15,11 @@ interface Snapshot {
   dosing: Dosing[];
   alerts: Alert[];
   sos: SosEvent[];
+  technicians: Technician[];
+  pings: LocationPing[];
 }
 
-let snapshot: Snapshot = { status: 'loading', error: null, assets: [], readings: [], dosing: [], alerts: [], sos: [] };
+let snapshot: Snapshot = { status: 'loading', error: null, assets: [], readings: [], dosing: [], alerts: [], sos: [], technicians: [], pings: [] };
 const listeners = new Set<() => void>();
 let started = false;
 
@@ -28,10 +30,12 @@ function publish(next: Snapshot): void {
 
 async function reload(): Promise<void> {
   try {
-    const [assets, readings, dosing, alerts, sos] = await Promise.all([
+    const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const [assets, readings, dosing, alerts, sos, technicians, pings] = await Promise.all([
       repo.listAssets(), repo.listReadings(), repo.listDosing(), repo.listAlerts(), repo.listSos(),
+      repo.listTechnicians(), repo.listPings(since),
     ]);
-    publish({ status: 'ready', error: null, assets, readings, dosing, alerts, sos });
+    publish({ status: 'ready', error: null, assets, readings, dosing, alerts, sos, technicians, pings });
   } catch (e) {
     publish({ ...snapshot, status: 'error', error: e instanceof Error ? e.message : String(e) });
   }
@@ -41,7 +45,7 @@ function start(): void {
   if (started) return;
   started = true;
   repo.subscribe(() => void reload());
-  bootstrap()
+  ensureReady()
     .then(reload)
     .catch((e: unknown) => publish({ ...snapshot, status: 'error', error: e instanceof Error ? e.message : String(e) }));
 }
@@ -106,7 +110,10 @@ export function useNexusData() {
   const alerts = useMemo(() => prioritize(snap.alerts), [snap.alerts]);
   const pendingCount = useMemo(() => snap.readings.filter((r) => r.syncState === 'pending').length, [snap.readings]);
 
-  return { status: snap.status, error: snap.error, circuits, alerts, sos: snap.sos, readings: snap.readings, pendingCount };
+  return {
+    status: snap.status, error: snap.error, circuits, alerts, sos: snap.sos, readings: snap.readings, pendingCount,
+    technicians: snap.technicians, pings: snap.pings,
+  };
 }
 
 /** Background duties: sync + SOS retry when a channel returns, periodic alert re-evaluation. */

@@ -16,15 +16,20 @@ import {
   requiredDose,
   yearsBetween,
 } from '../lib/corrosion';
-import type { Asset, CoatingGrade, Dosing, FieldName, Reading, Service, SoilType } from '../types';
+import { SHIFTS } from '../lib/shift';
+import type { Asset, CoatingGrade, Dosing, FieldName, Reading, Service, ShiftId, SoilType, Technician } from '../types';
+
+/** Seeded account before its password is hashed (hashing happens when the store is seeded). */
+export type SeedTechnician = Omit<Technician, 'passwordHash' | 'passwordSalt'> & { password: string };
 
 export interface SeedData {
   assets: Asset[];
   readings: Reading[];
   dosing: Dosing[];
+  technicians: SeedTechnician[];
 }
 
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 3;
 export const WAFRA_BASE = { lat: 28.5894, lng: 47.8886 };
 /** Fabricated offshore centre point for the Khafji cluster. */
 export const KHAFJI_BASE = { lat: 28.47, lng: 48.78 };
@@ -104,6 +109,8 @@ export function generateSeed(): SeedData {
   const dosing: Dosing[] = [];
 
   const ids: Array<{ id: string; field: FieldName }> = [];
+  /** Circuits with no deliberate anomaly — the only ones technicians' demo readings land on. */
+  const healthyPool: Record<FieldName, string[]> = { Wafra: [], Khafji: [] };
   for (let n = 101; n <= 210; n++) ids.push({ id: `WF-${n}`, field: 'Wafra' }); // 110 onshore
   for (let n = 301; n <= 338; n++) ids.push({ id: `KF-${n}`, field: 'Khafji' }); // 38 offshore
 
@@ -119,6 +126,7 @@ export function generateSeed(): SeedData {
     }
 
     const profile: Profile = SPECIAL[id] ?? (rnd() < 0.22 ? 'pristine' : 'healthy');
+    if (profile === 'healthy' || profile === 'pristine') healthyPool[field].push(id);
     const controlled = profile !== 'healthy' && profile !== 'pristine' && profile !== 'underdosed';
 
     /* --- design --- */
@@ -239,6 +247,7 @@ export function generateSeed(): SeedData {
         lat, lng,
         accuracy: null,
         source: 'seed',
+        technicianId: null,
       });
     });
 
@@ -251,8 +260,9 @@ export function generateSeed(): SeedData {
     dosing.push({ assetId: id, flowRate, targetPpm: DEFAULT_TARGET_PPM, injectedLpd });
   }
 
-  readings.push(...demoFieldReadings(assets, readings));
-  return { assets, readings, dosing };
+  const demo = demoFieldReadings(assets, readings);
+  readings.push(...demo, ...technicianReadings(assets, readings, healthyPool, new Set(demo.map((r) => r.assetId))));
+  return { assets, readings, dosing, technicians: SEED_TECHNICIANS.map((t) => ({ ...t })) };
 }
 
 /**
@@ -260,13 +270,13 @@ export function generateSeed(): SeedData {
  * empty in the demo: three healthy circuits and three in the warning band,
  * each continuing its own trend into November 2026. Two are left pending sync.
  */
-const DEMO_FIELD: ReadonlyArray<{ id: string; day: number; hour: number; pending?: boolean }> = [
-  { id: 'WF-109', day: 24, hour: 9, pending: true }, // warning — approaching t-min
-  { id: 'WF-101', day: 24, hour: 7, pending: true }, // healthy
-  { id: 'KF-304', day: 23, hour: 11 }, // warning — approaching t-min
-  { id: 'KF-301', day: 23, hour: 8 }, // healthy
-  { id: 'WF-195', day: 22, hour: 10 }, // warning — inhibitor under-dosed
-  { id: 'WF-102', day: 22, hour: 6 }, // healthy
+const DEMO_FIELD: ReadonlyArray<{ id: string; day: number; hour: number; pending?: boolean; tech: string }> = [
+  { id: 'WF-109', day: 24, hour: 9, pending: true, tech: '100001' }, // warning — approaching t-min
+  { id: 'WF-101', day: 24, hour: 7, pending: true, tech: '100001' }, // healthy
+  { id: 'KF-304', day: 23, hour: 11, tech: '100003' }, // warning — approaching t-min
+  { id: 'KF-301', day: 23, hour: 8, tech: '100003' }, // healthy
+  { id: 'WF-195', day: 22, hour: 10, tech: '100001' }, // warning — inhibitor under-dosed
+  { id: 'WF-102', day: 22, hour: 6, tech: '100001' }, // healthy
 ];
 
 function demoFieldReadings(assets: Asset[], seeded: Reading[]): Reading[] {
@@ -291,7 +301,95 @@ function demoFieldReadings(assets: Asset[], seeded: Reading[]): Reading[] {
       lng: round(asset.lng - 0.00009, 5),
       accuracy: 6 + (d.day % 5),
       source: 'field',
+      technicianId: d.tech,
     });
+  }
+  return out;
+}
+
+/* ---------- technicians (synthetic people, synthetic accounts) ---------- */
+
+const TECH_CREATED = '2026-01-04T05:00:00.000Z';
+/** Default password for every seeded account; shown on the sign-in page. */
+export const DEMO_TECH_PASSWORD = 'tech-demo';
+
+export const SEED_TECHNICIANS: readonly SeedTechnician[] = [
+  { id: '100001', name: 'أحمد العنزي', phone: '55012340', field: 'Wafra', shiftId: 'A', monthlyTarget: 30 },
+  { id: '100002', name: 'فهد المطيري', phone: '66023451', field: 'Wafra', shiftId: 'B', monthlyTarget: 25 },
+  { id: '100003', name: 'سارة الرشيدي', phone: '99034562', field: 'Khafji', shiftId: 'A', monthlyTarget: 20 },
+  { id: '100004', name: 'خالد الهاجري', phone: '55045673', field: 'Khafji', shiftId: 'C', monthlyTarget: 15 },
+  { id: '100005', name: 'نورة العجمي', phone: '66056784', field: 'Wafra', shiftId: 'W', monthlyTarget: 12 },
+  { id: '100006', name: 'يوسف الشمري', phone: null, field: 'Wafra', shiftId: 'A', monthlyTarget: 30, active: false },
+].map((t) => ({
+  active: true,
+  ...t,
+  shiftId: t.shiftId as ShiftId,
+  field: t.field as FieldName,
+  password: DEMO_TECH_PASSWORD,
+  demo: true,
+  createdAt: TECH_CREATED,
+  updatedAt: TECH_CREATED,
+}));
+
+/** November 2026 readings per technician (on top of the six demo readings above). */
+const TECH_PLAN: ReadonlyArray<{ tech: string; count: number; lastDay?: number }> = [
+  { tech: '100001', count: 18 },
+  { tech: '100002', count: 27 },
+  { tech: '100003', count: 14 },
+  { tech: '100004', count: 9 },
+  { tech: '100005', count: 10 },
+  { tech: '100006', count: 3, lastDay: 5 }, // account disabled early in the month
+];
+
+/** Each reading continues its circuit's own wall-loss trend, so it does not change the circuit's status. */
+function continueTrend(history: readonly Reading[], date: string): number | null {
+  const last = history[history.length - 1];
+  const prev = history[history.length - 2];
+  if (!last || !prev) return null;
+  const rate = Math.max(0, (prev.thickness - last.thickness) / yearsBetween(prev.date, last.date));
+  return round(last.thickness - rate * yearsBetween(last.date, date), 2);
+}
+
+function technicianReadings(assets: Asset[], seeded: Reading[], pool: Record<FieldName, string[]>, used: Set<string>): Reading[] {
+  const rnd = mulberry32(1100);
+  const free: Record<FieldName, string[]> = {
+    Wafra: pool.Wafra.filter((id) => !used.has(id)).sort(() => rnd() - 0.5),
+    Khafji: pool.Khafji.filter((id) => !used.has(id)).sort(() => rnd() - 0.5),
+  };
+  const out: Reading[] = [];
+  for (const plan of TECH_PLAN) {
+    const tech = SEED_TECHNICIANS.find((t) => t.id === plan.tech)!;
+    const shift = SHIFTS[tech.shiftId];
+    // Working days 1–26 Nov 2026 (1 Nov is a Sunday) for this shift.
+    const days: number[] = [];
+    for (let d = 1; d <= (plan.lastDay ?? 26); d++) if (shift.days.includes((d - 1) % 7)) days.push(d);
+    const shiftHours = ((shift.end - shift.start + 1440) % 1440) / 60;
+    for (let k = 0; k < plan.count; k++) {
+      const assetId = free[tech.field].shift();
+      const asset = assets.find((a) => a.id === assetId);
+      if (!asset) break;
+      const day = days[Math.floor((k * days.length) / plan.count)]!;
+      const localMinutes = shift.start + 60 + Math.floor(rnd() * (shiftHours - 1.5) * 60);
+      // Kuwait is UTC+3; Date.UTC rolls the overnight shift into the next day correctly.
+      const date = new Date(Date.UTC(2026, 10, day, 0, localMinutes - 180, 0)).toISOString();
+      const thickness = continueTrend(seeded.filter((r) => r.assetId === asset.id), date);
+      const last = seeded.filter((r) => r.assetId === asset.id).pop();
+      if (thickness === null || !last) continue;
+      out.push({
+        id: `${asset.id}-t${tech.id}`,
+        assetId: asset.id,
+        date,
+        thickness,
+        coatingGrade: last.coatingGrade,
+        cpReading: last.cpReading - 1,
+        syncState: 'synced',
+        lat: round(asset.lat + 0.0001, 5),
+        lng: round(asset.lng + 0.00008, 5),
+        accuracy: 5 + (k % 7),
+        source: 'field',
+        technicianId: tech.id,
+      });
+    }
   }
   return out;
 }
@@ -319,6 +417,7 @@ function seedReadings(asset: Asset, rows: Array<[date: string, thickness: number
     lng: asset.lng,
     accuracy: null,
     source: 'seed' as const,
+    technicianId: null,
   }));
 }
 

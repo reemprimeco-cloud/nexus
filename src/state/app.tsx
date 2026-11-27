@@ -18,7 +18,9 @@ interface AppState {
    * guard in App.tsx already enforces role → screen.
    */
   role: Role | null;
-  signIn: (role: Role) => void;
+  /** Employee ID of the signed-in user. */
+  userId: string | null;
+  signIn: (role: Role, userId: string) => void;
   signOut: () => void;
 }
 
@@ -49,7 +51,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       (document.documentElement.dataset.theme === 'dark' ? 'dark' : document.documentElement.dataset.theme === 'light' ? 'light' : null) ??
       (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
   );
-  const [role, setRole] = useState<Role | null>(() => read('nexus.role', ['technician', 'manager'] as const));
+  const [session, setSession] = useState<{ role: Role; id: string } | null>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('nexus.session') ?? 'null') as { role?: unknown; id?: unknown } | null;
+      return v && (v.role === 'technician' || v.role === 'manager') && typeof v.id === 'string' ? { role: v.role, id: v.id } : null;
+    } catch {
+      return null;
+    }
+  });
+  const role = session?.role ?? null;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -81,10 +91,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       theme,
       toggleTheme: () => setTheme((prev) => { const next = prev === 'dark' ? 'light' : 'dark'; write('nexus.theme', next); return next; }),
       role,
-      signIn: (r) => { write('nexus.role', r); setRole(r); },
-      signOut: () => { write('nexus.role', null); setRole(null); },
+      userId: session?.id ?? null,
+      signIn: (r, id) => { write('nexus.session', JSON.stringify({ role: r, id })); setSession({ role: r, id }); },
+      signOut: () => { write('nexus.session', null); setSession(null); },
     }),
-    [lang, t, theme, role],
+    [lang, t, theme, role, session],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

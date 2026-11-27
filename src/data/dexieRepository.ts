@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
-import type { Alert, Asset, Dosing, Reading, SosEvent } from '../types';
+import { hashPassword } from '../lib/password';
+import type { Alert, Asset, Dosing, LocationPing, Reading, SosEvent, Technician } from '../types';
 import type { NewReading, NexusRepository } from './repository';
 import { generateSeed, SEED_VERSION } from './seed';
 
@@ -9,6 +10,8 @@ class NexusDB extends Dexie {
   dosing!: Table<Dosing, string>;
   alerts!: Table<Alert, string>;
   sos!: Table<SosEvent, string>;
+  technicians!: Table<Technician, string>;
+  pings!: Table<LocationPing, string>;
 
   constructor() {
     super('nexus');
@@ -18,6 +21,11 @@ class NexusDB extends Dexie {
       dosing: 'assetId',
       alerts: 'id, assetId, severity',
       sos: 'id, status, createdAt',
+    });
+    this.version(2).stores({
+      readings: 'id, assetId, date, syncState, technicianId',
+      technicians: 'id, field',
+      pings: 'id, technicianId, at',
     });
   }
 }
@@ -58,10 +66,18 @@ export class DexieRepository implements NexusRepository {
 
   private async seed(): Promise<void> {
     const seed = generateSeed();
-    await this.db.transaction('rw', [this.db.assets, this.db.readings, this.db.dosing], async () => {
+    // Hash outside the transaction: IndexedDB transactions close across non-Dexie awaits.
+    const technicians: Technician[] = await Promise.all(
+      seed.technicians.map(async ({ password, ...t }) => {
+        const { hash, salt } = await hashPassword(password);
+        return { ...t, passwordHash: hash, passwordSalt: salt };
+      }),
+    );
+    await this.db.transaction('rw', [this.db.assets, this.db.readings, this.db.dosing, this.db.technicians], async () => {
       await this.db.assets.bulkPut(seed.assets);
       await this.db.readings.bulkPut(seed.readings);
       await this.db.dosing.bulkPut(seed.dosing);
+      await this.db.technicians.bulkPut(technicians);
     });
   }
 
@@ -91,6 +107,23 @@ export class DexieRepository implements NexusRepository {
 
   async saveSos(event: SosEvent): Promise<void> {
     await this.db.sos.put(event);
+    this.notify();
+  }
+
+  listTechnicians() { return this.db.technicians.orderBy('id').toArray(); }
+  getTechnician(id: string) { return this.db.technicians.get(id); }
+
+  async saveTechnician(tech: Technician): Promise<void> {
+    await this.db.technicians.put(tech);
+    this.notify();
+  }
+
+  listPings(sinceIso: string) { return this.db.pings.where('at').aboveOrEqual(sinceIso).toArray(); }
+
+  async addPing(ping: Omit<LocationPing, 'id'>): Promise<void> {
+    await this.db.pings.add({ ...ping, id: `png-${uid()}` });
+    // Keep a week of history on the device.
+    await this.db.pings.where('at').below(new Date(Date.now() - 7 * 86_400_000).toISOString()).delete();
     this.notify();
   }
 

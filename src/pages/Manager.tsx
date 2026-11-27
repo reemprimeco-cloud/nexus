@@ -4,13 +4,14 @@ import { AppShell, type ShellTab } from '../components/AppShell';
 import { DosingChart, TrendChart } from '../components/charts';
 import { CircuitSelect } from '../components/CircuitSelect';
 import { FieldMap } from '../components/FieldMap';
+import { TeamPage } from '../components/team';
 import { CircuitDetail, DosingCalculator, DosingDeficitList, KpiTiles, ReadingsTable } from '../components/manager';
 import { Card, ErrorState, Spinner, Stat, StatusPill } from '../components/ui';
 import { fmt, fmtLife } from '../lib/format';
 import { retryBootstrap, useNexusData } from '../hooks/useNexusData';
 import { useApp } from '../state/app';
 
-type Tab = 'overview' | 'circuits' | 'alerts' | 'dosing';
+type Tab = 'overview' | 'circuits' | 'alerts' | 'dosing' | 'team';
 
 export default function Manager() {
   const { t } = useApp();
@@ -34,6 +35,7 @@ export default function Manager() {
     { id: 'circuits', label: t('nav.circuits'), icon: 'list' },
     { id: 'alerts', label: t('nav.alerts'), icon: 'alert', badge: critical || undefined },
     { id: 'dosing', label: t('nav.dosing'), icon: 'drop' },
+    { id: 'team', label: t('nav.team'), icon: 'users' },
   ];
   const openDosing = (id: string) => { setFocus(id); setTab('dosing'); window.scrollTo({ top: 0 }); };
 
@@ -98,6 +100,10 @@ export default function Manager() {
             <Card title={t('dose.chartTitle')}><DosingChart circuits={data.circuits} onSelect={setFocus} /></Card>
           </div>
         </div>
+      )}
+
+      {data.status === 'ready' && tab === 'team' && (
+        <TeamPage circuits={data.circuits} technicians={data.technicians} readings={data.readings} pings={data.pings} />
       )}
 
       <CircuitDetail circuit={detailCircuit} onClose={() => setDetail(null)} />

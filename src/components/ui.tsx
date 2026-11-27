@@ -30,6 +30,9 @@ const PATHS = {
   chart: 'M4 20V4m0 16h16M8 16l3.5-4.5 3 2.5L20 7',
   satellite: 'M4.5 14.5l5 5m-2.5-2.5 3-3m-1-6 6 6m-8-4 3-3 6 6-3 3-6-6Zm8-5 2-2 4 4-2 2M4 20a3 3 0 0 1 0-4',
   refresh: 'M4 12a8 8 0 0 1 14-5.3L20 9m0-5v5h-5m5 3a8 8 0 0 1-14 5.3L4 15m0 5v-5h5',
+  plus: 'M12 5v14M5 12h14',
+  edit: 'M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4',
+  users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9a6 6 0 0 1 12 0m1.5-9a3 3 0 1 0-1-5.8M18 20a6 6 0 0 0-2.5-4.9',
 } as const;
 
 export type IconName = keyof typeof PATHS;

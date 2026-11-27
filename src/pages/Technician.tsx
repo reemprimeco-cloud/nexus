@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useNow } from '../hooks/useNow';
+import { isOnShift, SHIFTS } from '../lib/shift';
+import { recordShiftPing } from '../services/nexus';
+import type { Technician as TechnicianAccount } from '../types';
 import { AppShell, type ShellTab } from '../components/AppShell';
 import { LiveAssessment } from '../components/LiveAssessment';
 import { NavMap } from '../components/NavMap';
@@ -10,9 +14,39 @@ import { useApp } from '../state/app';
 
 type Tab = 'reading' | 'map' | 'safety';
 
-export default function Technician() {
+/** Reports this technician's position every 5 minutes, during their shift only. */
+function useShiftReporting(tech: TechnicianAccount | undefined): boolean {
+  const now = useNow(60_000);
+  const onShift = Boolean(tech?.active && isOnShift(SHIFTS[tech.shiftId], now));
+  useEffect(() => {
+    if (!tech || !onShift) return;
+    void recordShiftPing(tech);
+    const id = window.setInterval(() => void recordShiftPing(tech), 5 * 60_000);
+    return () => window.clearInterval(id);
+  }, [tech, onShift]);
+  return onShift;
+}
+
+function ShiftBanner({ tech, onShift }: { tech: TechnicianAccount; onShift: boolean }) {
   const { t } = useApp();
+  return (
+    <div className={`card flex items-start gap-3 px-4 py-3 ${onShift ? 'border-ok/30' : ''}`} role="status">
+      <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ${onShift ? 'bg-ok/10 text-ok-fg' : 'bg-surface-2 text-muted'}`} aria-hidden="true"><Icon name="pin" size={16} /></span>
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold">{t('shiftBanner.hello', { name: tech.name })}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">
+          {onShift ? t('shiftBanner.on', { shift: t(`shift.${tech.shiftId}`) }) : t('shiftBanner.off', { shift: t(`shift.${tech.shiftId}`) })}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export default function Technician() {
+  const { t, userId } = useApp();
   const data = useNexusData();
+  const me = data.technicians.find((x) => x.id === userId);
+  const onShift = useShiftReporting(me);
   const gps = useGps();
   const sos = useSos();
   const [tab, setTab] = useState<Tab>('reading');
@@ -44,6 +78,7 @@ export default function Technician() {
       {data.status === 'ready' && tab === 'reading' && (
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-4">
+            {me && <ShiftBanner tech={me} onShift={onShift} />}
             <SyncBar pending={data.pendingCount} />
             <ReadingForm circuits={data.circuits} selectedId={selected} onSelect={setSelected} gps={gps} />
           </div>

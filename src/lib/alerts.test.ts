@@ -10,7 +10,7 @@ const asset: Asset = {
 };
 const reading = (id: string, date: string, thickness: number): Reading => ({
   id, assetId: 'T-1', date, thickness, coatingGrade: 'B', cpReading: -900,
-  syncState: 'synced', lat: null, lng: null, accuracy: null, source: 'seed',
+  syncState: 'synced', lat: null, lng: null, accuracy: null, source: 'seed', technicianId: null,
 });
 const okDosing: Dosing = { assetId: 'T-1', flowRate: 2000, targetPpm: 25, injectedLpd: 50 };
 const now = new Date('2026-03-01T00:00:00Z');

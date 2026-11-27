@@ -56,8 +56,10 @@ export interface Reading {
   lng: number | null;
   /** GPS accuracy in metres, when stamped on device. */
   accuracy: number | null;
-  /** 'seed' = synthetic history, 'field' = entered on this device. */
+  /** 'seed' = synthetic history, 'field' = entered in the field. */
   source: 'seed' | 'field';
+  /** Employee ID of the technician who took the reading (field readings only). */
+  technicianId: string | null;
 }
 
 export interface Dosing {
@@ -107,4 +109,37 @@ export interface SosEvent {
   status: SosStatus;
   attempts: number;
   reference: string | null;
+}
+
+/** Shift presets (Kuwait time). See src/lib/shift.ts. */
+export type ShiftId = 'A' | 'B' | 'C' | 'W';
+
+export interface Technician {
+  /** Employee ID — 6 digits, also the sign-in username. */
+  id: string;
+  name: string;
+  /** Kuwaiti mobile, 8 digits without +965. */
+  phone: string | null;
+  field: FieldName;
+  shiftId: ShiftId;
+  /** Readings expected per calendar month. */
+  monthlyTarget: number;
+  active: boolean;
+  /** PBKDF2-SHA256, base64. The plain password is never stored. */
+  passwordHash: string;
+  passwordSalt: string;
+  /** Seeded demo account: its position is simulated when no device has reported one. */
+  demo: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A position reported by a technician's device during their shift. */
+export interface LocationPing {
+  id: string;
+  technicianId: string;
+  lat: number;
+  lng: number;
+  accuracy: number | null;
+  at: string;
 }

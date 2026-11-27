@@ -13,9 +13,7 @@
  * native build). A link hands the destination to the phone's maps app.
  */
 import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { useEffect, useId, useRef, useState } from 'react';
-import basemap from '../data/basemap.json';
 import type { CircuitView } from '../hooks/useNexusData';
 import type { GpsState } from '../hooks/useGps';
 import { fmtCoords } from '../lib/format';
@@ -24,18 +22,11 @@ import { useApp } from '../state/app';
 import { useSignal } from '../state/signal';
 import type { FieldName } from '../types';
 import { CircuitSelect } from './CircuitSelect';
+import { createBaseMap, drawPlaceLabels, TILE_URL } from './leafletBase';
 import { Card, Icon, Num, StatusPill } from './ui';
 
 const COLOR = { critical: '#C62828', warning: '#B9770A', healthy: '#1D7A52' } as const;
 const FIELDS: FieldName[] = ['Wafra', 'Khafji'];
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-/** Reference places drawn on the offline basemap (real, public locations). */
-const PLACES: Array<{ ar: string; en: string; lat: number; lng: number }> = [
-  { ar: 'مدينة الكويت', en: 'Kuwait City', lat: 29.3759, lng: 47.9774 },
-  { ar: 'الأحمدي', en: 'Ahmadi', lat: 29.0769, lng: 48.0839 },
-  { ar: 'الوفرة', en: 'Wafra', lat: 28.6392, lng: 47.9306 },
-  { ar: 'الخفجي', en: 'Khafji', lat: 28.4392, lng: 48.4913 },
-];
 const SAVE_ZOOMS = [10, 11, 12, 13, 14];
 const SAVE_LIMIT = 300;
 
@@ -92,25 +83,10 @@ export function NavMap({ circuits, selectedId, onSelect, gps }: { circuits: Circ
 
   useEffect(() => {
     if (!el.current || map.current) return;
-    const m = L.map(el.current, {
-      center: [28.75, 48.2], zoom: 9, minZoom: 7, maxZoom: 16, zoomControl: true,
-      maxBounds: [[25.5, 44.5], [32, 52]], maxBoundsViscosity: 0.8,
-    });
-    m.attributionControl.setPrefix(false);
-    // 1 — bundled offline basemap, under the street tiles
-    m.createPane('base').style.zIndex = '150';
-    L.geoJSON(basemap as GeoJSON.FeatureCollection, {
-      pane: 'base', interactive: false,
-      style: { color: '#8C96A8', weight: 1, dashArray: '4 3', fillColor: '#F1EDE2', fillOpacity: 1 },
-      attribution: 'Natural Earth',
-    }).addTo(m);
-    // 2 — street tiles when online (cached by the service worker for offline use)
-    const tiles = L.tileLayer(TILE_URL, { maxZoom: 16, crossOrigin: true, attribution: '© OpenStreetMap' }).addTo(m);
-    tiles.on('tileload', () => el.current?.classList.add('has-tiles'));
+    const m = createBaseMap(el.current);
     placeLayer.current = L.layerGroup().addTo(m);
     circuitLayer.current = L.layerGroup().addTo(m);
     navLayer.current = L.layerGroup().addTo(m);
-    L.control.scale({ imperial: false }).addTo(m);
     map.current = m;
     return () => {
       m.remove();
@@ -122,13 +98,7 @@ export function NavMap({ circuits, selectedId, onSelect, gps }: { circuits: Circ
   useEffect(() => {
     const layer = placeLayer.current;
     if (!layer) return;
-    layer.clearLayers();
-    for (const p of PLACES) {
-      L.marker([p.lat, p.lng], {
-        interactive: false, keyboard: false,
-        icon: L.divIcon({ className: 'nexus-place', html: `<span>${lang === 'ar' ? p.ar : p.en}</span>`, iconSize: [0, 0] }),
-      }).addTo(layer);
-    }
+    drawPlaceLabels(layer, lang);
   }, [lang]);
 
   // Circuits (both fields), coloured by status.

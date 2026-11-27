@@ -3,7 +3,7 @@
  * interface — the MVP implements it with Dexie/IndexedDB on device; Phase 2
  * can implement it against a REST API + PostgreSQL without touching the UI.
  */
-import type { Alert, Asset, Dosing, Reading, SosEvent } from '../types';
+import type { Alert, Asset, Dosing, LocationPing, Reading, SosEvent, Technician } from '../types';
 
 export type NewReading = Omit<Reading, 'id' | 'syncState' | 'source'>;
 
@@ -24,6 +24,13 @@ export interface NexusRepository {
   saveSos(event: SosEvent): Promise<void>;
   /** Replace the derived alerts table in one go. */
   replaceAlerts(alerts: Alert[]): Promise<void>;
+  listTechnicians(): Promise<Technician[]>;
+  getTechnician(id: string): Promise<Technician | undefined>;
+  saveTechnician(tech: Technician): Promise<void>;
+  /** Device location reports from `sinceIso` onwards. */
+  listPings(sinceIso: string): Promise<LocationPing[]>;
+  addPing(ping: Omit<LocationPing, 'id'>): Promise<void>;
+
   /** Wipe everything and restore the synthetic seed. */
   reset(): Promise<void>;
 

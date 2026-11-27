@@ -12,7 +12,7 @@ const asset: Asset = {
 };
 const reading = (id: string, date: string, thickness: number): Reading => ({
   id, assetId: 'T-1', date, thickness, coatingGrade: 'B', cpReading: -900,
-  syncState: 'synced', lat: null, lng: null, accuracy: null, source: 'seed',
+  syncState: 'synced', lat: null, lng: null, accuracy: null, source: 'seed', technicianId: null,
 });
 
 describe('corrosion rate', () => {

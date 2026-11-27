@@ -8,7 +8,11 @@ import { analyzeCircuit } from '../lib/corrosion';
 import { bestFix } from '../lib/geo';
 import { sendSOS, type SosPayload, type SosResult } from '../lib/sos';
 import { anyChannelUp, internetUp } from '../state/signal';
-import type { Alert, Dosing, Reading, SosEvent } from '../types';
+import { requestFix } from '../lib/geo';
+import { PASSWORD_MIN, hashPassword, verifyPassword } from '../lib/password';
+import { isOnShift, SHIFTS } from '../lib/shift';
+import { DEMO_MANAGER } from '../state/demoAuth';
+import type { Alert, Dosing, FieldName, Reading, Role, ShiftId, SosEvent, Technician } from '../types';
 import { stubTransports } from './sosTransports';
 
 let alertRun: Promise<void> = Promise.resolve();
@@ -47,9 +51,89 @@ export function recomputeAlerts(now: Date = new Date()): Promise<void> {
   return alertRun;
 }
 
-export async function bootstrap(): Promise<void> {
+async function bootstrap(): Promise<void> {
   await repo.init();
   await recomputeAlerts();
+}
+
+let ready: Promise<void> | null = null;
+
+/** Opens and seeds the store once; safe to call from anywhere. */
+export function ensureReady(): Promise<void> {
+  if (!ready) {
+    ready = bootstrap().catch((e: unknown) => {
+      ready = null;
+      throw e;
+    });
+  }
+  return ready;
+}
+
+/* ---------- sign-in ---------- */
+
+export type SignInResult = { ok: true; role: Role; id: string } | { ok: false; reason: 'invalid' | 'disabled' };
+
+export async function signInWith(employeeId: string, password: string): Promise<SignInResult> {
+  const id = employeeId.trim();
+  if (id === DEMO_MANAGER.employeeId && password === DEMO_MANAGER.password) return { ok: true, role: 'manager', id };
+  await ensureReady();
+  const tech = await repo.getTechnician(id);
+  if (!tech || !(await verifyPassword(password, tech.passwordHash, tech.passwordSalt))) return { ok: false, reason: 'invalid' };
+  // Only reveal that an account is disabled once the password is right.
+  if (!tech.active) return { ok: false, reason: 'disabled' };
+  return { ok: true, role: 'technician', id };
+}
+
+/* ---------- technician accounts (manager) ---------- */
+
+export interface TechnicianInput {
+  id: string;
+  name: string;
+  phone: string | null;
+  field: FieldName;
+  shiftId: ShiftId;
+  monthlyTarget: number;
+  active: boolean;
+  /** Required for a new account; empty keeps the current password. */
+  password: string;
+}
+
+export async function saveTechnicianAccount(input: TechnicianInput, isNew: boolean): Promise<'ok' | 'duplicate'> {
+  const existing = await repo.getTechnician(input.id);
+  if (isNew && existing) return 'duplicate';
+  if (!isNew && !existing) throw new Error(`Unknown technician ${input.id}`);
+  if ((isNew || input.password) && input.password.length < PASSWORD_MIN) throw new Error('Password too short');
+  const now = new Date().toISOString();
+  const secret = input.password ? await hashPassword(input.password) : null;
+  const { password: _omit, ...fields } = input;
+  void _omit;
+  await repo.saveTechnician({
+    ...fields,
+    passwordHash: secret?.hash ?? existing!.passwordHash,
+    passwordSalt: secret?.salt ?? existing!.passwordSalt,
+    demo: existing?.demo ?? false,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  });
+  return 'ok';
+}
+
+export async function setTechnicianActive(tech: Technician, active: boolean): Promise<void> {
+  await repo.saveTechnician({ ...tech, active, updatedAt: new Date().toISOString() });
+}
+
+/* ---------- location during shift ---------- */
+
+/** Records one GPS position for the signed-in technician — only while on shift. */
+export async function recordShiftPing(tech: Technician, now: Date = new Date()): Promise<boolean> {
+  if (!tech.active || !isOnShift(SHIFTS[tech.shiftId], now)) return false;
+  try {
+    const fix = await requestFix(8000);
+    await repo.addPing({ technicianId: tech.id, lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, at: fix.timestamp });
+    return true;
+  } catch {
+    return false; // no permission / no fix — nothing is shared
+  }
 }
 
 export async function submitReading(input: NewReading): Promise<Reading> {

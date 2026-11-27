@@ -53,7 +53,7 @@ export function SyncBar({ pending }: { pending: number }) {
 /* ---------- reading form ---------- */
 
 export function ReadingForm({ circuits, selectedId, onSelect, gps }: { circuits: CircuitView[]; selectedId: string; onSelect: (id: string) => void; gps: GpsState }) {
-  const { t } = useApp();
+  const { t, userId } = useApp();
   const uid = useId();
   const circuit = circuits.find((c) => c.asset.id === selectedId);
   const last = circuit?.analysis.current ?? null;
@@ -118,6 +118,7 @@ export function ReadingForm({ circuits, selectedId, onSelect, gps }: { circuits:
         lat: fix?.lat ?? null,
         lng: fix?.lng ?? null,
         accuracy: fix?.accuracy ?? null,
+        technicianId: userId,
       });
       setThickness('');
       setNotice({ tone: 'ok', text: t(fix ? 'form.saved' : 'form.savedNoGps', { id: `⁦${circuit.asset.id}⁩` }) });
@@ -439,9 +440,9 @@ export function SignalSimulator() {
 /* ---------- readings entered on this device ---------- */
 
 export function RecentReadings({ readings, circuits }: { readings: Reading[]; circuits: CircuitView[] }) {
-  const { t, lang } = useApp();
+  const { t, lang, userId } = useApp();
   const statusOf = useMemo(() => new Map(circuits.map((c) => [c.asset.id, c.status])), [circuits]);
-  const mine = useMemo(() => readings.filter((r) => r.source === 'field').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12), [readings]);
+  const mine = useMemo(() => readings.filter((r) => r.source === 'field' && r.technicianId === userId).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12), [readings, userId]);
   return (
     <Card title={t('recent.title')} padded={false}>
       {mine.length === 0 ? (

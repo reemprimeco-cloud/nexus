@@ -29,12 +29,27 @@ describe('synthetic seed', () => {
     }
   });
   it('includes dummy field readings: three healthy and three warning circuits', () => {
-    const field = seed.readings.filter((r) => r.source === 'field');
+    const field = seed.readings.filter((r) => r.id.endsWith('-field-1'));
     expect(field).toHaveLength(6);
     expect(field.filter((r) => r.syncState === 'pending')).toHaveLength(2);
     const statuses = field.map((r) => view(r.assetId).status).sort();
     expect(statuses).toEqual(['healthy', 'healthy', 'healthy', 'warning', 'warning', 'warning']);
     for (const r of field) expect(r.lat).not.toBeNull();
+  });
+  it('has six technicians with November readings that do not change any circuit status', () => {
+    expect(seed.technicians).toHaveLength(6);
+    expect(seed.technicians.filter((t) => !t.active)).toHaveLength(1);
+    const field = seed.readings.filter((r) => r.source === 'field');
+    expect(field.every((r) => r.technicianId !== null)).toBe(true);
+    const byTech = (id: string) => field.filter((r) => r.technicianId === id).length;
+    expect([byTech('100001'), byTech('100002'), byTech('100003'), byTech('100004'), byTech('100005'), byTech('100006')]).toEqual([22, 27, 16, 9, 10, 3]);
+    // technicians stay in their own field and only take one reading per circuit
+    for (const r of field.filter((x) => !x.id.endsWith('-field-1'))) {
+      const tech = seed.technicians.find((t) => t.id === r.technicianId)!;
+      expect(seed.assets.find((a) => a.id === r.assetId)!.field).toBe(tech.field);
+      expect(view(r.assetId).status).toBe('healthy');
+    }
+    expect(new Set(field.map((r) => r.assetId)).size).toBe(field.length);
   });
   it('is deterministic', () => {
     expect(generateSeed()).toEqual(seed);
