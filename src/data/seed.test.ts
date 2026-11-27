@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { generateSeed } from './seed';
+import { analyzeCircuit } from '../lib/corrosion';
+import { evaluateCircuit, statusFromAlerts } from '../lib/alerts';
+
+const seed = generateSeed();
+const now = new Date('2026-11-27T09:00:00Z');
+const view = (id: string) => {
+  const asset = seed.assets.find((a) => a.id === id)!;
+  const analysis = analyzeCircuit(asset, seed.readings.filter((r) => r.assetId === id));
+  const alerts = evaluateCircuit(analysis, seed.dosing.find((d) => d.assetId === id), now);
+  return { asset, analysis, alerts, status: statusFromAlerts(alerts) };
+};
+
+describe('synthetic seed', () => {
+  it('has 148 circuits across Wafra and Khafji with 5 readings each (2022–2026)', () => {
+    expect(seed.assets).toHaveLength(148);
+    expect(new Set(seed.assets.map((a) => a.id)).size).toBe(148);
+    expect(seed.assets.filter((a) => a.field === 'Wafra')).toHaveLength(110);
+    expect(seed.assets.filter((a) => a.field === 'Khafji')).toHaveLength(38);
+    expect(seed.readings.filter((r) => r.source === 'seed')).toHaveLength(148 * 5);
+    expect(seed.dosing).toHaveLength(148);
+    for (const a of seed.assets) {
+      const rs = seed.readings.filter((r) => r.assetId === a.id && r.source === 'seed');
+      expect(rs).toHaveLength(5);
+      expect(rs[0]!.date.slice(0, 4)).toBe('2022');
+      expect(a.originalThickness).toBeGreaterThan(rs[0]!.thickness);
+      expect(rs[4]!.thickness).toBeGreaterThan(a.tMin);
+    }
+  });
+  it('includes dummy field readings: three healthy and three warning circuits', () => {
+    const field = seed.readings.filter((r) => r.source === 'field');
+    expect(field).toHaveLength(6);
+    expect(field.filter((r) => r.syncState === 'pending')).toHaveLength(2);
+    const statuses = field.map((r) => view(r.assetId).status).sort();
+    expect(statuses).toEqual(['healthy', 'healthy', 'healthy', 'warning', 'warning', 'warning']);
+    for (const r of field) expect(r.lat).not.toBeNull();
+  });
+  it('is deterministic', () => {
+    expect(generateSeed()).toEqual(seed);
+  });
+  it('WF-204: inhibitor stopped, internal 0.61 mm/yr, 2.1 yr remaining', () => {
+    const v = view('WF-204');
+    expect(v.analysis.internal.rate.toFixed(2)).toBe('0.61');
+    expect(v.analysis.remainingLife.toFixed(1)).toBe('2.1');
+    expect(v.alerts.map((a) => a.reason)).toContain('dosing_stopped');
+    expect(v.status).toBe('critical');
+  });
+  it('WF-118: 6.8 mm against a 6.2 mm t-min', () => {
+    const v = view('WF-118');
+    expect(v.asset.tMin).toBe(6.2);
+    expect(v.analysis.currentThickness).toBe(6.8);
+    expect(v.status).toBe('critical');
+  });
+  it('contains spikes, overdue inspections and near-perfect pipes', () => {
+    for (const id of ['WF-131', 'WF-176', 'KF-309']) expect(view(id).alerts.map((a) => a.reason)).toContain('rate_spike');
+    for (const id of ['WF-143', 'KF-322']) expect(view(id).alerts.map((a) => a.reason)).toContain('inspection_overdue');
+    const all = seed.assets.map((a) => view(a.id));
+    expect(all.filter((v) => v.status === 'healthy' && v.analysis.remainingLife >= 15).length).toBeGreaterThan(20);
+    const count = (s: string) => all.filter((v) => v.status === s).length;
+    console.log('status mix', { critical: count('critical'), warning: count('warning'), healthy: count('healthy') });
+    expect(count('critical')).toBeGreaterThanOrEqual(3);
+    expect(count('critical')).toBeLessThanOrEqual(8);
+    expect(count('warning')).toBeGreaterThanOrEqual(10);
+    expect(count('warning')).toBeLessThanOrEqual(25);
+  });
+});
