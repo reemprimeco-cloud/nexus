@@ -3,7 +3,7 @@
  * limit (t-min) is reached, so there is time to act.
  */
 import type { Alert, AlertReason, CircuitStatus, Dosing, Severity } from '../types';
-import { DAYS_PER_YEAR, dosingStatus, type CircuitAnalysis } from './corrosion';
+import { DAYS_PER_YEAR, doseInput, dosingStatus, effectiveRate, type CircuitAnalysis } from './corrosion';
 
 export const THRESHOLDS = {
   /** Injected below this fraction of the required dose → warning. */
@@ -30,6 +30,7 @@ export type AlertDraft = Omit<Alert, 'createdAt'>;
 
 /** Display / triage order of reasons within the same severity. */
 export const REASON_PRIORITY: readonly AlertReason[] = [
+  'immediate_condition',
   'dosing_stopped',
   'near_tmin',
   'rate_spike',
@@ -52,9 +53,21 @@ export function evaluateCircuit(
   const push = (reason: AlertReason, severity: Severity, params: Record<string, number>) =>
     out.push({ id: `${analysis.assetId}:${reason}`, assetId: analysis.assetId, reason, severity, params });
 
+  // 0 — immediate-action condition (tier modeled on 49 CFR 192.933)
+  if (analysis.current && analysis.immediate.immediate) {
+    const im = analysis.immediate;
+    push('immediate_condition', 'critical', {
+      thickness: round(analysis.currentThickness),
+      tMin: round(analysis.tMin),
+      wallLossPct: round(im.wallLossFraction * 100, 0),
+      failurePressure: round(im.failurePressureBar, 0),
+      pressureRatio: round(im.pressureRatio, 2),
+    });
+  }
+
   // 1 — inhibitor dosing stopped / under-dosed
   if (dosing) {
-    const d = dosingStatus(dosing.flowRate, dosing.targetPpm, dosing.injectedLpd);
+    const d = dosingStatus(doseInput(dosing, analysis.waterCut), dosing.injectedLpd);
     if (d.requiredLpd > 0) {
       const params = {
         required: round(d.requiredLpd, 1),
@@ -62,6 +75,10 @@ export function evaluateCircuit(
         deficit: round(d.deficitLpd, 1),
         achievedPpm: round(d.achievedPpm, 1),
         targetPpm: dosing.targetPpm,
+        // Availability model: CR_eff = ICR·A + UCR·(1−A)
+        availabilityPct: round(d.availability * 100, 0),
+        projectedRate: round(effectiveRate(analysis.inhibitedRate, analysis.uninhibitedRate, d.availability)),
+        fullDoseRate: round(analysis.inhibitedRate),
       };
       if (d.injectedLpd <= 0) push('dosing_stopped', 'critical', params);
       else if (d.coverage < th.dosingDeficitRatio) push('dosing_deficit', 'warning', params);

@@ -3,7 +3,7 @@
  * interface — the MVP implements it with Dexie/IndexedDB on device; Phase 2
  * can implement it against a REST API + PostgreSQL without touching the UI.
  */
-import type { Alert, Asset, Dosing, LocationPing, Reading, SosEvent, Technician } from '../types';
+import type { Alert, Asset, Dosing, ExplanationRecord, LocationPing, Reading, ReportRecord, SosEvent, Technician } from '../types';
 
 export type NewReading = Omit<Reading, 'id' | 'syncState' | 'source'>;
 
@@ -31,7 +31,15 @@ export interface NexusRepository {
   listPings(sinceIso: string): Promise<LocationPing[]>;
   addPing(ping: Omit<LocationPing, 'id'>): Promise<void>;
 
-  /** Wipe everything and restore the synthetic seed. */
+  /** Append a report. Fails if the document number exists — reports are never updated or deleted. */
+  addReport(report: ReportRecord): Promise<void>;
+  listReports(): Promise<ReportRecord[]>;
+
+  getExplanation(key: string): Promise<ExplanationRecord | undefined>;
+  saveExplanation(record: ExplanationRecord): Promise<void>;
+  listQueuedExplanations(): Promise<ExplanationRecord[]>;
+
+  /** Wipe everything (except the report register) and restore the synthetic seed. */
   reset(): Promise<void>;
 
   /** Notified after any write (including writes from other tabs). */

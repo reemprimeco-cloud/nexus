@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         // Whole app shell + bundled seed generator + fonts are precached: the
         // app opens and runs with the network off.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,ttf}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // Street-map tiles: keep every tile that has been viewed or saved, so

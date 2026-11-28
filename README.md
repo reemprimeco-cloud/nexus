@@ -45,6 +45,32 @@ Every circuit is re-evaluated on each data change (and once a minute). Alerts, e
 
 `dose (L/day) = flow rate (m³/day) × target (ppm) × 0.001`. Edit flow rate, target ppm or injected volume and the required dose, achieved concentration and deficit recompute as you type. *Apply* stores the values and re-runs the alerts.
 
+### Supporting: AI Corrosion Analyst (enhances Features 1 and 2)
+
+Compute-then-explain. **The model never calculates**: every number comes from `src/lib/corrosion.ts`.
+
+- `buildPayload()` (`src/lib/aiAnalyst.ts`) collects only already-computed values plus the thresholds that were crossed (metric, value, threshold, unit, and the standard or rule).
+- `POST /api/explain` (`api/explain.ts`, a Vercel Function) sends that payload to Claude (`claude-opus-5-5`) with the fixed system prompt in `src/lib/analystContract.ts`, asking for JSON with four slots: triggering metric, API RP 571 mechanism, explanation, recommended action, plus confidence.
+- **Grounding check:** the answer is rejected if it contains any number that is not in the payload (checked on the server and again in the browser). The app then shows the rule-based explanation and says why.
+- **Rule-based fallback** (`ruleExplain`) fills the same slots with no model: offline, without an API key, or when the answer is rejected.
+- **Offline:** the Explain button is disabled ("Needs connection"); a basic explanation is available, and the AI request can be queued to run when the network returns.
+- **Key handling:** the API key lives only in the Vercel project's `ANTHROPIC_API_KEY` environment variable, never in the browser bundle. The endpoint accepts only the exact computed-payload schema (so it cannot be used as a general chatbot), same-origin requests only, and a per-instance rate limit. Without the key it answers 503 and the app uses the rule-based explanation.
+- The prompt asked for temperature 0.2; this model does not accept sampling parameters, so the call uses low effort and structured JSON output instead.
+
+### Supporting: official report export (layer over Feature 2 and the dashboard)
+
+- **Weekly status report** (`KGOC-COR-WR-YYYY-NNN`): all circuits with internal and external rates, severity band, remaining life and next inspection; the controlling (worst) circuit; active alerts with rule-based recommendations; a remaining-life chart. The dashboard shows "next report: Thursday".
+- **Emergency report** (`KGOC-COR-EMG-YYYY-NNN`): red "URGENT — IMMEDIATE ACTION / عاجل" banner and event timestamp. Fires automatically when a reading puts a circuit into an immediate-action condition (tier modeled on 49 CFR 192.933: wall loss over 80 %, predicted failure pressure ≤ 1.1 × operating, or wall below t-min — operator-configurable), and from the **Escalate / تصعيد فوري** button on critical alerts.
+- **PDF on the device, offline:** jsPDF + jspdf-autotable, loaded only when needed; KGOC logo and an Arabic-capable font embedded; bilingual header, document number, issue time, "Company Confidential", page X of Y, Prepared / Reviewed / Approved block; tables built from data; charts drawn on a canvas and inserted as PNG.
+- **Immutable register:** each report is stored once with its document number, time, author and SHA-256 of the PDF. It cannot be edited or deleted, and "Reset demo data" keeps it (API RP 580 auditability).
+- **Email:** Send opens the email app with recipient, subject and summary. A mailto link cannot attach a file, and the app says so: the user attaches the downloaded PDF. Automatic sending with the attachment is Phase 2.
+
+### Realism corrections in the engine
+
+- Dosing: `L/day = Q (L/day) × ppm / 1,000,000 / active fraction`, flow in m³/day, bbl/day (× 158.987) or L/day, ppm on total fluid or the water phase only.
+- Inhibitor availability `A`: `CR_eff = ICR·A + UCR·(1−A)`. With 90 % inhibitor efficiency, a drop from A = 1.0 to 0.9 raises the effective rate by ×1.9. Dosing alerts now show availability and the model rate.
+- Severity bands (configurable): ≤ 0.1 low · 0.1–0.5 moderate · 0.5–1.0 high · > 1.0 mm/yr severe.
+
 ### Supporting: technician management (Manager → Team)
 
 - **Accounts:** add a technician (name, 6-digit employee ID used to sign in, Kuwaiti mobile, field, shift, monthly target, password), edit, reset the password, disable or re-enable. Passwords are stored as PBKDF2-SHA256 hashes, never in plain text; a disabled account cannot sign in.
@@ -126,7 +152,7 @@ Both integrations are Phase 2; nothing in the MVP connects to either system.
 | Phase | Scope |
 |---|---|
 | **MVP (this build)** | On-device engine, alerts, dosing calculator, offline PWA, synthetic data |
-| **Phase 2** | Node/Express + PostgreSQL API behind `NexusRepository`; real sync with conflict handling; role-based auth; Digital Twin and Oracle Fusion connectors; SMS gateway for SOS |
+| **Phase 2** | Server-side report email with the PDF attached (Resend/SendGrid); scheduled Thursday weekly reports; RAG store and trained prediction model for the analyst; Node/Express + PostgreSQL API behind `NexusRepository`; real sync with conflict handling; role-based auth; Digital Twin and Oracle Fusion connectors; SMS gateway for SOS |
 | **Phase 3** | Native build for real satellite SOS (iOS/Android satellite messaging, Garmin inReach / Iridium over Bluetooth); MapLibre with offline tile and road packs for turn-by-turn routing to real asset coordinates from the KGOC register; calibrated internal-corrosion model; inline-inspection and probe data |
 
 ---

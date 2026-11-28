@@ -1,10 +1,10 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { CircuitView } from '../hooks/useNexusData';
-import { DEFAULT_TARGET_PPM, dosingStatus } from '../lib/corrosion';
+import { DEFAULT_ACTIVE_FRACTION, DEFAULT_TARGET_PPM, dosingStatus, effectiveRate, rateBand, type RateBand } from '../lib/corrosion';
 import { fmt, fmtCoords, fmtDate, fmtLife } from '../lib/format';
 import { saveDosing } from '../services/nexus';
 import { useApp } from '../state/app';
-import type { CircuitStatus, FieldName } from '../types';
+import type { CircuitStatus, FieldName, FlowUnit, PpmBasis } from '../types';
 import { TrendChart } from './charts';
 import { CircuitSelect } from './CircuitSelect';
 import { LiveAssessment } from './LiveAssessment';
@@ -140,33 +140,49 @@ export function DosingCalculator({ circuits, selectedId, onSelect }: { circuits:
   const saved = circuit?.dosing;
 
   const [flow, setFlow] = useState('');
+  const [unit, setUnit] = useState<FlowUnit>('m3d');
   const [target, setTarget] = useState('');
+  const [basis, setBasis] = useState<PpmBasis>('total');
+  const [active, setActive] = useState('');
   const [injected, setInjected] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
-  useEffect(() => {
-    setFlow(saved ? String(saved.flowRate) : '');
-    setTarget(String(saved?.targetPpm ?? DEFAULT_TARGET_PPM));
-    setInjected(saved ? String(saved.injectedLpd) : '');
-    // Reset the draft whenever the circuit or its stored values change.
-  }, [selectedId, saved?.flowRate, saved?.targetPpm, saved?.injectedLpd]);
+  const load = (d: typeof saved) => {
+    setFlow(d ? String(d.flowRate) : '');
+    setUnit(d?.flowUnit ?? 'm3d');
+    setTarget(String(d?.targetPpm ?? DEFAULT_TARGET_PPM));
+    setBasis(d?.ppmBasis ?? 'total');
+    setActive(String(Math.round((d?.activeFraction ?? DEFAULT_ACTIVE_FRACTION) * 100)));
+    setInjected(d ? String(d.injectedLpd) : '');
+  };
+  // Reset the draft whenever the circuit or its stored values change.
+  useEffect(() => load(saved), [selectedId, saved]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setNote(null), [selectedId]);
 
   const f = Number(flow);
   const p = Number(target);
+  const af = Number(active) / 100;
   const i = Number(injected);
-  const valid = [flow, target, injected].every((s) => s.trim() !== '') && [f, p, i].every((n) => Number.isFinite(n) && n >= 0);
-  const live = dosingStatus(valid ? f : 0, valid ? p : 0, valid ? i : 0);
-  const dirty = !saved || f !== saved.flowRate || p !== saved.targetPpm || i !== saved.injectedLpd;
+  const valid = [flow, target, active, injected].every((x) => x.trim() !== '') && [f, p, i].every((n) => Number.isFinite(n) && n >= 0) && af > 0 && af <= 1;
+  const input = { flowRate: valid ? f : 0, flowUnit: unit, targetPpm: valid ? p : 0, ppmBasis: basis, activeFraction: valid ? af : 1, waterCut: circuit?.asset.waterCut ?? 0 };
+  const live = dosingStatus(input, valid ? i : 0);
+  const dirty = !saved || f !== saved.flowRate || unit !== saved.flowUnit || p !== saved.targetPpm || basis !== saved.ppmBasis || af !== saved.activeFraction || i !== saved.injectedLpd;
   const coveragePct = Math.min(100, Math.round(live.coverage * 100));
   const tone: CircuitStatus = !valid || live.requiredLpd === 0 ? 'healthy' : live.injectedLpd <= 0 ? 'critical' : live.coverage < 0.8 ? 'warning' : 'healthy';
+
+  // Availability model: CR_eff = ICR·A + UCR·(1−A)
+  const icr = circuit?.analysis.inhibitedRate ?? 0;
+  const ucr = circuit?.analysis.uninhibitedRate ?? 0;
+  const crNow = effectiveRate(icr, ucr, live.availability);
+  const cr100 = effectiveRate(icr, ucr, 1);
+  const cr90 = effectiveRate(icr, ucr, 0.9);
 
   const apply = async () => {
     if (!circuit || !valid) return;
     setBusy(true);
     try {
-      await saveDosing({ assetId: circuit.asset.id, flowRate: f, targetPpm: p, injectedLpd: i });
+      await saveDosing({ assetId: circuit.asset.id, flowRate: f, flowUnit: unit, targetPpm: p, ppmBasis: basis, activeFraction: af, injectedLpd: i });
       setNote(t('dose.applied'));
     } catch {
       setNote(t('form.errSave'));
@@ -174,16 +190,9 @@ export function DosingCalculator({ circuits, selectedId, onSelect }: { circuits:
       setBusy(false);
     }
   };
-  const revert = () => {
-    if (!saved) return;
-    setFlow(String(saved.flowRate));
-    setTarget(String(saved.targetPpm));
-    setInjected(String(saved.injectedLpd));
-    setNote(null);
-  };
 
-  const numberInput = (id: string, value: string, set: (v: string) => void, step: string) => (
-    <input id={id} className="input num" style={{ display: 'block' }} type="number" inputMode="decimal" min="0" step={step} value={value} onChange={(e) => { set(e.target.value); setNote(null); }} autoComplete="off" />
+  const numberInput = (id: string, value: string, set: (v: string) => void, step: string, extra: { max?: string } = {}) => (
+    <input id={id} className="input num" style={{ display: 'block' }} type="number" inputMode="decimal" min="0" step={step} {...extra} value={value} onChange={(e) => { set(e.target.value); setNote(null); }} autoComplete="off" />
   );
 
   return (
@@ -195,8 +204,25 @@ export function DosingCalculator({ circuits, selectedId, onSelect }: { circuits:
               <CircuitSelect id={`${uid}-c`} circuits={circuits} value={selectedId} onChange={onSelect} />
             </Field>
           </div>
-          <Field label={t('dose.flow')} htmlFor={`${uid}-f`}>{numberInput(`${uid}-f`, flow, setFlow, '10')}</Field>
+          <Field label={t('dose.flow')} htmlFor={`${uid}-f`}>
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">{numberInput(`${uid}-f`, flow, setFlow, '10')}</div>
+              <label className="sr-only" htmlFor={`${uid}-u`}>{t('dose.flowUnit')}</label>
+              <select id={`${uid}-u`} className="input w-auto" value={unit} onChange={(e) => { setUnit(e.target.value as FlowUnit); setNote(null); }}>
+                <option value="m3d">{t('unit.m3d')}</option>
+                <option value="bbld">{t('unit.bbld')}</option>
+                <option value="Ld">{t('unit.lpd')}</option>
+              </select>
+            </div>
+          </Field>
           <Field label={t('dose.target')} htmlFor={`${uid}-p`}>{numberInput(`${uid}-p`, target, setTarget, '1')}</Field>
+          <Field label={t('dose.basis')} htmlFor={`${uid}-b`} hint={basis === 'water' ? t('dose.basisWaterHint', { wc: `\u2066${circuit?.asset.waterCut ?? 0}\u2069` }) : undefined}>
+            <select id={`${uid}-b`} className="input" value={basis} onChange={(e) => { setBasis(e.target.value as PpmBasis); setNote(null); }}>
+              <option value="total">{t('dose.basisTotal')}</option>
+              <option value="water">{t('dose.basisWater')}</option>
+            </select>
+          </Field>
+          <Field label={t('dose.active')} htmlFor={`${uid}-a`} hint={t('dose.activeHint')}>{numberInput(`${uid}-a`, active, setActive, '1', { max: '100' })}</Field>
           <div className="sm:col-span-2">
             <Field label={t('dose.injected')} htmlFor={`${uid}-i`} error={valid ? null : t('dose.invalid')}>{numberInput(`${uid}-i`, injected, setInjected, '0.5')}</Field>
           </div>
@@ -212,16 +238,29 @@ export function DosingCalculator({ circuits, selectedId, onSelect }: { circuits:
           </div>
           <div className="mt-3">
             <div className="mb-1 flex items-center justify-between text-xs text-muted">
-              <span>{t('dose.coverage')}</span>
-              <Num>{Math.round(live.coverage * 100)}%</Num>
+              <span>{t('dose.availability')}</span>
+              <Num>A = {fmt(live.availability, 2)}</Num>
             </div>
-            <div className="h-3 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={coveragePct} aria-label={t('dose.coverage')} dir="ltr">
+            <div className="h-3 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={coveragePct} aria-label={t('dose.availability')} dir="ltr">
               <div className={`h-full rounded-full transition-all ${tone === 'critical' ? 'bg-danger' : tone === 'warning' ? 'bg-warning' : 'bg-ok'}`} style={{ width: `${coveragePct}%` }} />
             </div>
           </div>
+          {circuit && (
+            <div className="mt-3 rounded-xl border border-line px-3 py-2.5 text-sm">
+              <p className="text-xs font-semibold text-muted">{t('dose.modelTitle')}</p>
+              <p className="mt-1">
+                {t('dose.modelNow')} <Num className="font-bold">{fmt(crNow)}</Num> {t('unit.mmyr')}
+                <span className={`ms-2 ${bandPill(rateBand(crNow))}`}>{t(`band.${rateBand(crNow)}`)}</span>
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                {t('dose.modelSensitivity', { a: `\u2066${fmt(cr100)}\u2069`, b: `\u2066${fmt(cr90)}\u2069`, x: `\u2066${fmt(cr100 > 0 ? cr90 / cr100 : 0, 1)}\u2069` })}
+              </p>
+              <p className="mt-1 text-[11px] text-muted">{t('dose.modelNote')}</p>
+            </div>
+          )}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <button type="button" className="btn-primary" onClick={() => void apply()} disabled={!valid || !dirty || busy}>{t('dose.apply')}</button>
-            <button type="button" className="btn-secondary" onClick={revert} disabled={!dirty || busy}>{t('dose.revert')}</button>
+            <button type="button" className="btn-secondary" onClick={() => { load(saved); setNote(null); }} disabled={!dirty || busy}>{t('dose.revert')}</button>
             {dirty && valid && !note && <span className="pill-warning">{t('dose.unsaved')}</span>}
             {note && <span className="text-sm text-ok-fg" role="status">{note}</span>}
           </div>
@@ -229,6 +268,10 @@ export function DosingCalculator({ circuits, selectedId, onSelect }: { circuits:
       </div>
     </Card>
   );
+}
+
+export function bandPill(band: RateBand): string {
+  return band === 'severe' ? 'pill-danger' : band === 'high' ? 'pill-danger' : band === 'moderate' ? 'pill-warning' : 'pill-ok';
 }
 
 export function DosingDeficitList({ circuits, onSelect }: { circuits: CircuitView[]; onSelect: (id: string) => void }) {

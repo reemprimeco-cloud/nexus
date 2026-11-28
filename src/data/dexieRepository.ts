@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { hashPassword } from '../lib/password';
-import type { Alert, Asset, Dosing, LocationPing, Reading, SosEvent, Technician } from '../types';
+import type { Alert, Asset, Dosing, ExplanationRecord, LocationPing, Reading, ReportRecord, SosEvent, Technician } from '../types';
 import type { NewReading, NexusRepository } from './repository';
 import { generateSeed, SEED_VERSION } from './seed';
 
@@ -12,6 +12,8 @@ class NexusDB extends Dexie {
   sos!: Table<SosEvent, string>;
   technicians!: Table<Technician, string>;
   pings!: Table<LocationPing, string>;
+  reports!: Table<ReportRecord, string>;
+  explanations!: Table<ExplanationRecord, string>;
 
   constructor() {
     super('nexus');
@@ -26,6 +28,10 @@ class NexusDB extends Dexie {
       readings: 'id, assetId, date, syncState, technicianId',
       technicians: 'id, field',
       pings: 'id, technicianId, at',
+    });
+    this.version(3).stores({
+      reports: 'docNumber, type, generatedAt, triggerKey',
+      explanations: 'key, status',
     });
   }
 }
@@ -56,7 +62,7 @@ export class DexieRepository implements NexusRepository {
     if (empty || stored !== String(SEED_VERSION)) {
       if (!empty) {
         await this.db.transaction('rw', this.db.tables, async () => {
-          await Promise.all(this.db.tables.map((t) => t.clear()));
+          await Promise.all(this.db.tables.filter((t) => t.name !== 'reports').map((t) => t.clear()));
         });
       }
       await this.seed();
@@ -127,6 +133,19 @@ export class DexieRepository implements NexusRepository {
     this.notify();
   }
 
+  async addReport(report: ReportRecord): Promise<void> {
+    await this.db.reports.add(report); // add() rejects an existing key: no overwrite
+    this.notify();
+  }
+  listReports() { return this.db.reports.orderBy('generatedAt').reverse().toArray(); }
+
+  getExplanation(key: string) { return this.db.explanations.get(key); }
+  async saveExplanation(record: ExplanationRecord): Promise<void> {
+    await this.db.explanations.put(record);
+    this.notify();
+  }
+  listQueuedExplanations() { return this.db.explanations.where('status').equals('queued').toArray(); }
+
   async replaceAlerts(alerts: Alert[]): Promise<void> {
     await this.db.transaction('rw', this.db.alerts, async () => {
       await this.db.alerts.clear();
@@ -137,7 +156,7 @@ export class DexieRepository implements NexusRepository {
 
   async reset(): Promise<void> {
     await this.db.transaction('rw', this.db.tables, async () => {
-      await Promise.all(this.db.tables.map((t) => t.clear()));
+      await Promise.all(this.db.tables.filter((t) => t.name !== 'reports').map((t) => t.clear()));
     });
     await this.seed();
     this.notify();

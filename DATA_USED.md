@@ -64,10 +64,12 @@ These weights were chosen for the demo and are **not calibrated** against any fi
 
 Remaining life always uses the **total** governing rate, because both surfaces consume the same wall.
 
-## 5. Dosing assumptions
+## 5. Dosing assumptions (updated)
 
 - **Target inhibitor concentration: 25 ppm** (v/v) on every line.
-- `dose (L/day) = flow rate (m³/day) × target (ppm) × 0.001` — 1 ppm v/v = 1 mL per m³.
+- `dose (L/day) = Q (L/day) × target (ppm) / 1,000,000 / active fraction`. Flow is entered in m³/day (× 1000), bbl/day (× 158.987) or L/day. The ppm can apply to the total fluid or to the water phase only (Q × water cut).
+- **Active fraction of the inhibitor product: 40 %** on every seeded line (assumption — set per product from its data sheet).
+- **Inhibitor availability A** = injected ÷ required, capped at 1. Model: `CR_eff = ICR·A + UCR·(1−A)`, with UCR = 0.25 mm/yr × internal severity index and ICR = UCR × (1 − 0.9) (90 % inhibitor efficiency). Uncalibrated screening values; they explain dosing alerts, while remaining life still comes from measured UT rates.
 - Flow rate: 300–4 200 m³/day. Injected dose: 96–108 % of required on normal lines.
 
 ## 6. Early-warning thresholds (`src/lib/alerts.ts`)
@@ -120,9 +122,24 @@ Thresholds are demo values, held in one object so they can be tuned to KGOC's in
 - Their November readings land only on circuits with no deliberate anomaly, one reading per circuit, and continue each circuit's own wall-loss trend, so they do not change any circuit's status.
 - Positions of seeded technicians during their shift are simulated: a deterministic route that spends 35 minutes at a circuit and 20 minutes driving to the next, within their field. The position is computed from the clock alone, so the technician's screen and the manager's screen show the same coordinates at the same moment on any device, refreshed every 5 seconds. Demo accounts never send the device's real GPS. Positions are labelled "simulated" in the app.
 
-## 9. Stubs — what is simulated
+## 9. Severity bands and immediate-action tier
+
+- Corrosion-rate bands (configurable, industry-typical): ≤ 0.1 low · 0.1–0.5 moderate · 0.5–1.0 high · > 1.0 mm/yr severe.
+- Immediate-action tier, modeled on 49 CFR 192.933 and operator-configurable: wall loss over 80 % of the original wall, predicted failure pressure ≤ 1.1 × operating pressure, or wall below t-min.
+- Predicted failure pressure is a screening estimate: Barlow with flow stress = 1.1 × SMYS on the remaining wall (not a B31G / RSTRENG defect assessment). The circuit's design pressure stands in for its operating pressure.
+- No seeded circuit is in an immediate-action condition (checked by a test); emergency reports fire only on new readings or manual escalation.
+- Re-inspection policy used by recommendations: 7 days for critical alerts, 30 days for warnings (configurable).
+
+## 10. AI analyst and reports
+
+- The AI analyst receives only numbers computed by the engine; answers with any other number are rejected. The rule-based fallback is deterministic.
+- Reports contain synthetic data and carry the footer "Synthetic demo data — not a real KGOC record". Document numbers restart per type each year on the device.
+
+## 11. Stubs — what is simulated
 
 - **Sign-in**: two hard-coded demo accounts (`100001` / `tech-demo`, `200001` / `manager-demo`) shipped in the client and shown on the login page. This is not authentication.
+- **Report email**: mailto only; the PDF is attached by the user. Automatic sending with the attachment is Phase 2.
+- **Scheduled weekly report**: the app shows "next report: Thursday"; the manager generates it. Automatic generation is Phase 2.
 - **Sync**: no server exists. "Sync" flips `pending` readings to `synced` when the device is online.
 - **SOS channels**: API, SMS and satellite are all stubs that return a simulated success. Nothing is sent to a real safety desk.
 - **Satellite**: a web app cannot reach iOS Emergency SOS via satellite, Android satellite messaging or a paired Garmin inReach / Iridium device. The channel is a labelled simulation; no satellite API is called.

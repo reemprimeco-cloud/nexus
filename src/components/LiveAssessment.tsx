@@ -18,8 +18,8 @@ export function LiveAssessment({ circuit, compact = false }: { circuit: CircuitV
       <div className={`grid grid-cols-2 gap-2 ${compact ? '' : 'md:grid-cols-4'}`} aria-live="polite">
         <Stat label={t('live.thickness')} value={fmt(a.currentThickness)} unit={t('unit.mm')} tone={lifeTone} />
         <Stat label={t('live.margin')} value={fmt(a.margin)} unit={t('unit.mm')} tone={lifeTone} />
-        <Stat label={t('live.internal')} value={fmt(a.internal.rate)} unit={t('unit.mmyr')} />
-        <Stat label={t('live.external')} value={fmt(a.external.rate)} unit={t('unit.mmyr')} />
+        <Stat label={t('live.internal')} value={fmt(a.internal.rate)} unit={`${t('unit.mmyr')} · ${t(`band.${a.internalBand}`)}`} />
+        <Stat label={t('live.external')} value={fmt(a.external.rate)} unit={`${t('unit.mmyr')} · ${t(`band.${a.externalBand}`)}`} />
         <Stat label={t('live.shortTerm')} value={fmt(a.shortTermRate)} unit={t('unit.mmyr')} />
         <Stat label={t('live.longTerm')} value={fmt(a.longTermRate)} unit={t('unit.mmyr')} />
         <Stat label={t('live.remainingLife')} value={fmtLife(a.remainingLife)} unit={t('unit.yr')} tone={lifeTone} />

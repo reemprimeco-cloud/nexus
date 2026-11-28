@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  achievedPpm, analyzeCircuit, corrosionRate, dosingStatus, externalSeverityIndex, inspectionIntervalYears,
-  internalShare, minimumThickness, nextInspectionDate, remainingLife, requiredDose, yearsBetween,
+  achievedPpm, analyzeCircuit, assessImmediate, corrosionRate, dosingStatus, effectiveRate, externalSeverityIndex,
+  failurePressureBar, flowToLitresPerDay, inhibitedRate, inspectionIntervalYears, internalShare, likelyMechanism,
+  minimumThickness, nextInspectionDate, rateBand, remainingLife, requiredDose, yearsBetween, type DoseInput,
 } from './corrosion';
 import type { Asset, Reading } from '../types';
 
@@ -61,16 +62,67 @@ describe('minimum thickness (Barlow)', () => {
 });
 
 describe('inhibitor dosing', () => {
-  it('dose (L/day) = flow × ppm × 0.001', () => {
-    expect(requiredDose(2000, 25)).toBeCloseTo(50, 10);
-    expect(requiredDose(0, 25)).toBe(0);
+  const base: DoseInput = { flowRate: 2000, flowUnit: 'm3d', targetPpm: 25, ppmBasis: 'total', activeFraction: 1, waterCut: 60 };
+  it('L/day = Q (L/day) × ppm / 1e6 / active fraction', () => {
+    expect(requiredDose(base)).toBeCloseTo(50, 10); // 2,000,000 L × 25 / 1e6
+    expect(requiredDose({ ...base, activeFraction: 0.4 })).toBeCloseTo(125, 10);
+    expect(requiredDose({ ...base, flowRate: 0 })).toBe(0);
+    expect(requiredDose({ ...base, activeFraction: 0 })).toBe(0);
   });
-  it('reports achieved concentration and the deficit to close', () => {
-    expect(achievedPpm(30, 2000)).toBeCloseTo(15, 10);
-    const d = dosingStatus(2000, 25, 30);
+  it('converts flow units (1 bbl = 158.987 L)', () => {
+    expect(flowToLitresPerDay(1000, 'bbld')).toBeCloseTo(158_987, 6);
+    expect(flowToLitresPerDay(2, 'm3d')).toBe(2000);
+    expect(requiredDose({ ...base, flowRate: 10_000, flowUnit: 'bbld' })).toBeCloseTo((10_000 * 158.987 * 25) / 1e6, 8);
+  });
+  it('ppm on the water phase treats only the water cut', () => {
+    expect(requiredDose({ ...base, ppmBasis: 'water' })).toBeCloseTo(30, 10); // 60 % of 50
+  });
+  it('reports achieved concentration, deficit and availability', () => {
+    expect(achievedPpm(30, base)).toBeCloseTo(15, 10);
+    const d = dosingStatus(base, 30);
     expect(d.deficitLpd).toBeCloseTo(20, 10);
     expect(d.coverage).toBeCloseTo(0.6, 10);
-    expect(dosingStatus(2000, 25, 70).deficitLpd).toBe(0);
+    expect(d.availability).toBeCloseTo(0.6, 10);
+    expect(dosingStatus(base, 70)).toMatchObject({ deficitLpd: 0, availability: 1 });
+  });
+});
+
+describe('inhibitor availability: CR_eff = ICR·A + UCR·(1−A)', () => {
+  it('a 10 % drop in availability nearly doubles the effective rate', () => {
+    const ucr = 1.0;
+    const icr = inhibitedRate(ucr); // 90 % efficiency → 0.1
+    expect(icr).toBeCloseTo(0.1, 10);
+    expect(effectiveRate(icr, ucr, 1)).toBeCloseTo(0.1, 10);
+    expect(effectiveRate(icr, ucr, 0.9)).toBeCloseTo(0.19, 10);
+    expect(effectiveRate(icr, ucr, 0.9) / effectiveRate(icr, ucr, 1)).toBeCloseTo(1.9, 10);
+    expect(effectiveRate(icr, ucr, 0)).toBeCloseTo(ucr, 10);
+  });
+});
+
+describe('severity bands', () => {
+  it('≤0.1 low · ≤0.5 moderate · ≤1.0 high · above severe', () => {
+    expect([0, 0.1, 0.11, 0.5, 0.51, 1.0, 1.01].map((r) => rateBand(r))).toEqual(['low', 'low', 'moderate', 'moderate', 'high', 'high', 'severe']);
+  });
+});
+
+describe('immediate-action tier (modeled on 49 CFR 192.933)', () => {
+  const pipe = { originalThickness: 10, tMin: 5, diameter: 400, smysMpa: 359, pressure: 70 };
+  it('failure pressure = 2 · 1.1·SMYS · t / D', () => {
+    expect(failurePressureBar(8, 400, 359)).toBeCloseTo(157.96, 2);
+  });
+  it('flags wall loss over 80 %, failure pressure within 1.1× operating, and wall below t-min', () => {
+    expect(assessImmediate(pipe, 8).immediate).toBe(false);
+    expect(assessImmediate(pipe, 4.9).triggers).toEqual(['below_tmin']);
+    expect(assessImmediate({ ...pipe, tMin: 1, pressure: 10 }, 1.9).triggers).toEqual(['wall_loss']);
+    expect(assessImmediate({ ...pipe, pressure: 150 }, 7.5).triggers).toContain('failure_pressure');
+  });
+});
+
+describe('likely mechanism (API RP 571 names)', () => {
+  it('external-dominant → soil corrosion; internal → CO₂, with H₂S in sour service', () => {
+    expect(likelyMechanism({ service: 'sweet' }, 0.3)).toBe('soil');
+    expect(likelyMechanism({ service: 'sweet' }, 0.8)).toBe('co2');
+    expect(likelyMechanism({ service: 'sour' }, 0.8)).toBe('co2_h2s');
   });
 });
 

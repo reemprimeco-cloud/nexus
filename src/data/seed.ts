@@ -10,6 +10,7 @@
  */
 import {
   DAYS_PER_YEAR,
+  DEFAULT_ACTIVE_FRACTION,
   DEFAULT_TARGET_PPM,
   internalShare,
   minimumThickness,
@@ -29,7 +30,7 @@ export interface SeedData {
   technicians: SeedTechnician[];
 }
 
-export const SEED_VERSION = 5;
+export const SEED_VERSION = 6;
 export const WAFRA_BASE = { lat: 28.5894, lng: 47.8886 };
 /** Fabricated offshore centre point for the Khafji cluster. */
 export const KHAFJI_BASE = { lat: 28.47, lng: 48.78 };
@@ -76,6 +77,15 @@ const MATERIALS = [
   { name: 'API 5L X60', smys: 414 },
 ] as const;
 const DIAMETERS = [168.3, 219.1, 273.1, 323.9, 406.4, 508] as const;
+
+/** Seeded dosing set-up: flow in m³/day, ppm on total fluid, 40 % active product. */
+const dosingDefaults = (flowRate: number) => ({
+  flowRate,
+  flowUnit: 'm3d' as const,
+  targetPpm: DEFAULT_TARGET_PPM,
+  ppmBasis: 'total' as const,
+  activeFraction: DEFAULT_ACTIVE_FRACTION,
+});
 
 /* ---------- deterministic helpers ---------- */
 
@@ -252,12 +262,12 @@ export function generateSeed(): SeedData {
     });
 
     const flowRate = round(between(300, 4200), -1);
-    const required = requiredDose(flowRate, DEFAULT_TARGET_PPM);
+    const required = requiredDose({ ...dosingDefaults(flowRate), waterCut });
     const injectedLpd =
       profile === 'inhibitorStopped' ? 0
       : profile === 'underdosed' ? round(required * between(0.5, 0.74), 1)
       : round(required * between(0.96, 1.08), 1);
-    dosing.push({ assetId: id, flowRate, targetPpm: DEFAULT_TARGET_PPM, injectedLpd });
+    dosing.push({ assetId: id, ...dosingDefaults(flowRate), injectedLpd });
   }
 
   const demo = demoFieldReadings(assets, readings);
@@ -479,7 +489,7 @@ function buildWF204(): BuiltCircuit {
   return {
     asset,
     readings: seedReadings(asset, rows, coating, cp),
-    dosing: { assetId: asset.id, flowRate: 2400, targetPpm: DEFAULT_TARGET_PPM, injectedLpd: 0 },
+    dosing: { assetId: asset.id, ...dosingDefaults(2400), injectedLpd: 0 },
   };
 }
 
@@ -502,7 +512,7 @@ function buildWF118(): BuiltCircuit {
   return {
     asset,
     readings: seedReadings(asset, rows, 'C', -842),
-    dosing: { assetId: asset.id, flowRate, targetPpm: DEFAULT_TARGET_PPM, injectedLpd: round(requiredDose(flowRate, DEFAULT_TARGET_PPM) * 0.98, 1) },
+    dosing: { assetId: asset.id, ...dosingDefaults(flowRate), injectedLpd: round(requiredDose({ ...dosingDefaults(flowRate), waterCut: asset.waterCut }) * 0.98, 1) },
   };
 }
 

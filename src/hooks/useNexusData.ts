@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { repo } from '../data';
 import { prioritize, statusFromAlerts } from '../lib/alerts';
-import { analyzeCircuit, dosingStatus, sortReadings, type CircuitAnalysis, type DosingResult } from '../lib/corrosion';
+import { analyzeCircuit, doseInput, dosingStatus, sortReadings, type CircuitAnalysis, type DosingResult } from '../lib/corrosion';
+import { processExplanationQueue } from '../services/analyst';
 import { ensureReady, recomputeAlerts, retryQueuedSos, syncPending } from '../services/nexus';
 import { subscribeSignal } from '../state/signal';
-import type { Alert, Asset, CircuitStatus, Dosing, LocationPing, Reading, SosEvent, Technician } from '../types';
+import type { Alert, Asset, CircuitStatus, Dosing, LocationPing, Reading, ReportRecord, SosEvent, Technician } from '../types';
 
 interface Snapshot {
   status: 'loading' | 'ready' | 'error';
@@ -15,11 +16,12 @@ interface Snapshot {
   dosing: Dosing[];
   alerts: Alert[];
   sos: SosEvent[];
+  reports: ReportRecord[];
   technicians: Technician[];
   pings: LocationPing[];
 }
 
-let snapshot: Snapshot = { status: 'loading', error: null, assets: [], readings: [], dosing: [], alerts: [], sos: [], technicians: [], pings: [] };
+let snapshot: Snapshot = { status: 'loading', error: null, assets: [], readings: [], dosing: [], alerts: [], sos: [], reports: [], technicians: [], pings: [] };
 const listeners = new Set<() => void>();
 let started = false;
 
@@ -31,11 +33,11 @@ function publish(next: Snapshot): void {
 async function reload(): Promise<void> {
   try {
     const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
-    const [assets, readings, dosing, alerts, sos, technicians, pings] = await Promise.all([
+    const [assets, readings, dosing, alerts, sos, technicians, pings, reports] = await Promise.all([
       repo.listAssets(), repo.listReadings(), repo.listDosing(), repo.listAlerts(), repo.listSos(),
-      repo.listTechnicians(), repo.listPings(since),
+      repo.listTechnicians(), repo.listPings(since), repo.listReports(),
     ]);
-    publish({ status: 'ready', error: null, assets, readings, dosing, alerts, sos, technicians, pings });
+    publish({ status: 'ready', error: null, assets, readings, dosing, alerts, sos, reports, technicians, pings });
   } catch (e) {
     publish({ ...snapshot, status: 'error', error: e instanceof Error ? e.message : String(e) });
   }
@@ -99,7 +101,7 @@ export function useNexusData() {
         asset,
         readings,
         dosing,
-        dose: dosing ? dosingStatus(dosing.flowRate, dosing.targetPpm, dosing.injectedLpd) : null,
+        dose: dosing ? dosingStatus(doseInput(dosing, asset.waterCut), dosing.injectedLpd) : null,
         analysis: analyzeCircuit(asset, readings),
         alerts,
         status: statusFromAlerts(alerts),
@@ -112,7 +114,7 @@ export function useNexusData() {
 
   return {
     status: snap.status, error: snap.error, circuits, alerts, sos: snap.sos, readings: snap.readings, pendingCount,
-    technicians: snap.technicians, pings: snap.pings,
+    technicians: snap.technicians, pings: snap.pings, reports: snap.reports,
   };
 }
 
@@ -122,6 +124,7 @@ export function useBackgroundTasks(): void {
     const run = () => {
       void syncPending().catch(() => undefined);
       void retryQueuedSos().catch(() => undefined);
+      void processExplanationQueue().catch(() => undefined);
     };
     const unsubscribe = subscribeSignal(run);
     const fast = window.setInterval(run, 20_000);

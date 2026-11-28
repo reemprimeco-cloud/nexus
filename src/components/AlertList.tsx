@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { useApp } from '../state/app';
 import type { Alert } from '../types';
 import { alertText } from './alertText';
 import { EmptyState, Num, SeverityPill } from './ui';
 
-export function AlertList({ alerts, onOpen, limit }: { alerts: Alert[]; onOpen?: (assetId: string) => void; limit?: number }) {
+export function AlertList({ alerts, onOpen, limit, actions }: { alerts: Alert[]; onOpen?: (assetId: string) => void; limit?: number; actions?: (alert: Alert) => ReactNode }) {
   const { t } = useApp();
   if (alerts.length === 0) return <EmptyState title={t('alerts.empty')} hint={t('alerts.emptyHint')} />;
   const shown = limit ? alerts.slice(0, limit) : alerts;
@@ -33,6 +34,7 @@ export function AlertList({ alerts, onOpen, limit }: { alerts: Alert[]; onOpen?:
             ) : (
               <div className="flex items-start gap-3 px-4 py-3">{body}</div>
             )}
+            {actions && <div className="-mt-1 flex flex-wrap gap-2 pb-3 pe-4 ps-8">{actions(a)}</div>}
           </li>
         );
       })}

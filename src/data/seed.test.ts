@@ -61,6 +61,9 @@ describe('synthetic seed', () => {
       expect(on, now.toISOString()).toBeGreaterThanOrEqual(2);
     }
   });
+  it('has no immediate-action condition in the synthetic set (emergency reports fire only on new data)', () => {
+    for (const a of seed.assets) expect(view(a.id).analysis.immediate.immediate, a.id).toBe(false);
+  });
   it('is deterministic', () => {
     expect(generateSeed()).toEqual(seed);
   });

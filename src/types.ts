@@ -62,17 +62,26 @@ export interface Reading {
   technicianId: string | null;
 }
 
+export type FlowUnit = 'm3d' | 'bbld' | 'Ld';
+/** Which volume the target ppm is quoted against. */
+export type PpmBasis = 'total' | 'water';
+
 export interface Dosing {
   assetId: string;
-  /** Total fluid flow rate (m³/day). */
+  /** Fluid flow rate, in `flowUnit`. */
   flowRate: number;
+  flowUnit: FlowUnit;
   /** Target inhibitor concentration (ppm v/v). */
   targetPpm: number;
-  /** Inhibitor actually injected (L/day). */
+  ppmBasis: PpmBasis;
+  /** Active-ingredient fraction of the inhibitor product (0–1]. */
+  activeFraction: number;
+  /** Inhibitor product actually injected (L/day). */
   injectedLpd: number;
 }
 
 export type AlertReason =
+  | 'immediate_condition'
   | 'dosing_stopped'
   | 'near_tmin'
   | 'rate_spike'
@@ -143,4 +152,43 @@ export interface LocationPing {
   lng: number;
   accuracy: number | null;
   at: string;
+}
+
+export type ReportType = 'weekly' | 'emergency';
+/** manual = pulled by a manager · escalation = "Escalate" on a critical alert · auto = immediate-action condition detected. */
+export type ReportTrigger = 'manual' | 'escalation' | 'auto';
+
+/** Generated report — an immutable, append-only record (API RP 580 auditability). */
+export interface ReportRecord {
+  /** KGOC-COR-WR-YYYY-NNN or KGOC-COR-EMG-YYYY-NNN. */
+  docNumber: string;
+  type: ReportType;
+  trigger: ReportTrigger;
+  generatedAt: string;
+  /** Employee ID of the user, or "system" for automatic reports. */
+  generatedBy: string;
+  circuitIds: string[];
+  /** For emergencies: when the condition was recorded. */
+  eventAt: string | null;
+  /** Dedupe key for automatic emergency reports (circuit + reading). */
+  triggerKey: string | null;
+  /** SHA-256 of the PDF bytes (hex). */
+  sha256: string;
+  pages: number;
+  pdf: Blob;
+}
+
+/** Cached / queued AI explanation for one alert state. */
+export interface ExplanationRecord {
+  /** alert id + payload hash + language */
+  key: string;
+  alertId: string;
+  lang: 'ar' | 'en';
+  status: 'queued' | 'ready';
+  /** JSON of the computed payload the explanation is for. */
+  payloadJson: string;
+  resultJson: string | null;
+  model: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

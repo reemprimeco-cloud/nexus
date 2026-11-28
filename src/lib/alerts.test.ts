@@ -12,7 +12,7 @@ const reading = (id: string, date: string, thickness: number): Reading => ({
   id, assetId: 'T-1', date, thickness, coatingGrade: 'B', cpReading: -900,
   syncState: 'synced', lat: null, lng: null, accuracy: null, source: 'seed', technicianId: null,
 });
-const okDosing: Dosing = { assetId: 'T-1', flowRate: 2000, targetPpm: 25, injectedLpd: 50 };
+const okDosing: Dosing = { assetId: 'T-1', flowRate: 2000, flowUnit: 'm3d', targetPpm: 25, ppmBasis: 'total', activeFraction: 1, injectedLpd: 50 };
 const now = new Date('2026-03-01T00:00:00Z');
 const healthy = [reading('1', '2025-01-01T00:00:00Z', 8.6), reading('2', '2026-01-01T00:00:00Z', 8.5)];
 const reasons = (rs: Reading[], d: Dosing = okDosing, at = now, a: Asset = asset) =>

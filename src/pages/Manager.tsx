@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertList } from '../components/AlertList';
+import { AlertActions, ExplainPanel, type ExplainMode } from '../components/analyst';
+import { EmergencyBanner, ReportReadyModal, ReportsCard, userLabel } from '../components/reports';
+import { generateEmergencyReport } from '../services/reports';
+import type { Alert, ReportRecord } from '../types';
 import { AppShell, type ShellTab } from '../components/AppShell';
 import { DosingChart, TrendChart } from '../components/charts';
 import { CircuitSelect } from '../components/CircuitSelect';
 import { FieldMap } from '../components/FieldMap';
 import { TeamPage } from '../components/team';
 import { CircuitDetail, DosingCalculator, DosingDeficitList, KpiTiles, ReadingsTable } from '../components/manager';
-import { Card, ErrorState, Spinner, Stat, StatusPill } from '../components/ui';
+import { Card, ErrorState, Modal, Spinner, Stat, StatusPill } from '../components/ui';
 import { fmt, fmtLife } from '../lib/format';
 import { retryBootstrap, useNexusData } from '../hooks/useNexusData';
 import { useApp } from '../state/app';
@@ -19,6 +23,11 @@ export default function Manager() {
   const [tab, setTab] = useState<Tab>('overview');
   const [focus, setFocus] = useState(''); // circuit shown in the trend chart / calculator
   const [detail, setDetail] = useState<string | null>(null);
+  const [explain, setExplain] = useState<{ alert: Alert; mode: ExplainMode } | null>(null);
+  const [escalate, setEscalate] = useState<Alert | null>(null);
+  const [escalating, setEscalating] = useState(false);
+  const [report, setReport] = useState<ReportRecord | null>(null);
+  const { role, userId } = useApp();
 
   // Default focus: the most urgent circuit.
   useEffect(() => {
@@ -37,6 +46,19 @@ export default function Manager() {
     { id: 'dosing', label: t('nav.dosing'), icon: 'drop' },
     { id: 'team', label: t('nav.team'), icon: 'users' },
   ];
+  const alertActions = (a: Alert) => <AlertActions alert={a} onExplain={(al, mode) => setExplain({ alert: al, mode })} onEscalate={setEscalate} />;
+  const explainCircuit = explain ? data.circuits.find((c) => c.asset.id === explain.alert.assetId) : undefined;
+  const escalateCircuit = escalate ? data.circuits.find((c) => c.asset.id === escalate.assetId) : undefined;
+  const runEscalation = async () => {
+    if (!escalateCircuit) return;
+    setEscalating(true);
+    try {
+      setReport(await generateEmergencyReport(escalateCircuit, { id: userId ?? 'manager', label: userLabel(role, userId) }, 'escalation'));
+      setEscalate(null);
+    } finally {
+      setEscalating(false);
+    }
+  };
   const openDosing = (id: string) => { setFocus(id); setTab('dosing'); window.scrollTo({ top: 0 }); };
 
   return (
@@ -46,13 +68,14 @@ export default function Manager() {
 
       {data.status === 'ready' && tab === 'overview' && (
         <div className="space-y-4">
+          <EmergencyBanner circuits={data.circuits} reports={data.reports} onOpen={setReport} />
           <KpiTiles circuits={data.circuits} />
           <div className="grid gap-4 lg:grid-cols-2">
             <Card
               title={t('alerts.title')} subtitle={t('alerts.subtitle')} padded={false}
               action={data.alerts.length > 6 ? <button type="button" className="btn-ghost min-h-[36px]" onClick={() => setTab('alerts')}>{t('alerts.viewAll', { n: data.alerts.length })}</button> : undefined}
             >
-              <div className="mt-3 border-t border-line"><AlertList alerts={data.alerts} onOpen={setDetail} limit={6} /></div>
+              <div className="mt-3 border-t border-line"><AlertList alerts={data.alerts} onOpen={setDetail} limit={6} actions={alertActions} /></div>
             </Card>
             <Card
               title={t('trend.title')}
@@ -81,6 +104,7 @@ export default function Manager() {
               <FieldMap circuits={data.circuits} selected={focus} onSelect={(id) => { setFocus(id); setDetail(id); }} />
             </Card>
           </div>
+          <ReportsCard reports={data.reports} onOpen={setReport} />
         </div>
       )}
 
@@ -88,7 +112,7 @@ export default function Manager() {
 
       {data.status === 'ready' && tab === 'alerts' && (
         <Card title={t('alerts.title')} subtitle={`${t('alerts.subtitle')} · ${t('alerts.count', { n: data.alerts.length })}`} padded={false}>
-          <div className="mt-3 border-t border-line"><AlertList alerts={data.alerts} onOpen={setDetail} /></div>
+          <div className="mt-3 border-t border-line"><AlertList alerts={data.alerts} onOpen={setDetail} actions={alertActions} /></div>
         </Card>
       )}
 
@@ -105,6 +129,19 @@ export default function Manager() {
       {data.status === 'ready' && tab === 'team' && (
         <TeamPage circuits={data.circuits} technicians={data.technicians} readings={data.readings} pings={data.pings} />
       )}
+
+      {explain && explainCircuit && <ExplainPanel circuit={explainCircuit} alert={explain.alert} mode={explain.mode} onClose={() => setExplain(null)} />}
+      {escalate && escalateCircuit && (
+        <Modal open onClose={() => setEscalate(null)} title={t('report.escalateTitle', { id: escalate.assetId })}>
+          <p className="text-sm leading-relaxed">{t('report.escalateBody')}</p>
+          <p className="mt-2 text-xs text-muted">{t('report.tierNote')}</p>
+          <div className="mt-4 flex gap-2">
+            <button type="button" className="btn bg-danger text-white" onClick={() => void runEscalation()} disabled={escalating}>{escalating ? t('report.generating') : t('report.generateEmergency')}</button>
+            <button type="button" className="btn-secondary" onClick={() => setEscalate(null)}>{t('common.cancel')}</button>
+          </div>
+        </Modal>
+      )}
+      {report && <ReportReadyModal record={report} onClose={() => setReport(null)} />}
 
       <CircuitDetail circuit={detailCircuit} onClose={() => setDetail(null)} />
     </AppShell>

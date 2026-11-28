@@ -140,6 +140,9 @@ export async function recordShiftPing(tech: Technician, now: Date = new Date()):
 export async function submitReading(input: NewReading): Promise<Reading> {
   const reading = await repo.addReading(input);
   await recomputeAlerts();
+  // An immediate-action condition fires its emergency report right away (in
+  // the background — the reading is already saved).
+  void import('./reports').then((m) => m.checkEmergencies()).catch(() => undefined);
   return reading;
 }
 
