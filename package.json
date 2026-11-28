@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && tsc -p api && vite build",
     "preview": "vite preview",
-    "build:public": "tsc --noEmit && vite build --mode public --outDir dist-public",
+    "build:public": "tsc --noEmit && VITE_PUBLIC_DEMO=1 vite build --mode public --outDir dist-public",
     "build:preview": "vite build --config vite.preview.config.ts",
     "typecheck": "tsc --noEmit && tsc -p api",
     "test": "vitest run"

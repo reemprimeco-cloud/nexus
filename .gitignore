@@ -7,3 +7,9 @@ dist-preview
 dist-public
 nexus-source.zip
 .vercel
+build
+.next
+.env
+.env.*
+*.log
+coverage
