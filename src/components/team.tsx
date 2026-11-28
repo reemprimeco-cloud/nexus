@@ -187,8 +187,8 @@ function DailyChart({ stats }: { stats: TechStats }) {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={stats.daily} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
           <CartesianGrid stroke="rgb(var(--line))" strokeDasharray="3 4" vertical={false} />
-          <XAxis dataKey="day" tick={{ fill: 'rgb(var(--muted))', fontSize: 10 }} tickLine={false} axisLine={{ stroke: 'rgb(var(--line))' }} tickFormatter={(d: string) => d.slice(8)} interval={1} />
-          <YAxis allowDecimals={false} tick={{ fill: 'rgb(var(--muted))', fontSize: 10 }} tickLine={false} axisLine={false} width={40} />
+          <XAxis dataKey="day" tick={{ fill: 'rgb(var(--muted))', fontSize: 12 }} tickLine={false} axisLine={{ stroke: 'rgb(var(--line))' }} tickFormatter={(d: string) => d.slice(8)} interval={1} />
+          <YAxis allowDecimals={false} tick={{ fill: 'rgb(var(--muted))', fontSize: 12 }} tickLine={false} axisLine={false} width={40} />
           <Tooltip
             cursor={{ fill: 'rgb(var(--surface-2))' }}
             contentStyle={{ background: 'rgb(var(--surface))', border: '1px solid rgb(var(--line))', borderRadius: 12, color: 'rgb(var(--fg))', fontSize: 12 }}
@@ -225,8 +225,8 @@ function TechDetail({ row, readings, statusOf, now, onClose, onEdit }: {
           <span className="pill-neutral">{t(`shift.${tech.shiftId}`)}</span>
           <span className="text-muted"><Num>{fmtPhone(tech.phone)}</Num></span>
           <div className="ms-auto flex gap-2">
-            <button type="button" className="btn-secondary min-h-[40px]" onClick={onEdit}><Icon name="edit" size={16} />{t('tech.edit')}</button>
-            <button type="button" className={`btn min-h-[40px] border ${tech.active ? 'border-danger/40 text-danger-fg hover:bg-danger/5' : 'border-ok/40 text-ok-fg hover:bg-ok/5'}`} onClick={() => void toggle()} disabled={busy}>
+            <button type="button" className="btn-secondary min-h-[44px]" onClick={onEdit}><Icon name="edit" size={16} />{t('tech.edit')}</button>
+            <button type="button" className={`btn min-h-[44px] border ${tech.active ? 'border-danger/40 text-danger-fg hover:bg-danger/5' : 'border-ok/40 text-ok-fg hover:bg-ok/5'}`} onClick={() => void toggle()} disabled={busy}>
               {tech.active ? t('tech.disable') : t('tech.enable')}
             </button>
           </div>
@@ -445,7 +445,7 @@ export function TeamPage({ circuits, technicians, readings, pings }: {
 
         <Card
           title={t('team.title')} subtitle={t('team.subtitle')} padded={false}
-          action={<button type="button" className="btn-primary min-h-[40px]" onClick={() => setForm({ tech: null })}><Icon name="plus" size={16} />{t('team.add')}</button>}
+          action={<button type="button" className="btn-primary min-h-[44px]" onClick={() => setForm({ tech: null })}><Icon name="plus" size={16} />{t('team.add')}</button>}
         >
           {rows.length === 0 ? (
             <EmptyState icon="users" title={t('team.empty')} hint={t('team.emptyHint')} />
@@ -457,7 +457,7 @@ export function TeamPage({ circuits, technicians, readings, pings }: {
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/15 text-sm font-bold text-accent-fg" aria-hidden="true">{initials(tech.name)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="font-semibold">{tech.name}</span>
+                        <span className="min-w-0 truncate font-semibold">{tech.name}</span>
                         <Num className="text-xs text-muted">{tech.id}</Num>
                         <StatePill live={live} />
                       </span>

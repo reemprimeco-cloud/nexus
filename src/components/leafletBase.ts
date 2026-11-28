@@ -27,7 +27,7 @@ export function createBaseMap(el: HTMLElement, opts: { zoom?: number; center?: L
   m.createPane('base').style.zIndex = '150';
   L.geoJSON(basemap as GeoJSON.FeatureCollection, {
     pane: 'base', interactive: false,
-    style: { color: '#8C96A8', weight: 1, dashArray: '4 3', fillColor: '#F1EDE2', fillOpacity: 1 },
+    style: { className: 'nexus-land' },
     attribution: 'Natural Earth',
   }).addTo(m);
   const tiles = L.tileLayer(TILE_URL, { maxZoom: 16, crossOrigin: true, attribution: '© OpenStreetMap' }).addTo(m);

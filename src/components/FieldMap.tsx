@@ -37,8 +37,6 @@ function FieldPanel({ field, circuits, selected, onSelect }: { field: FieldName;
             <line x1={0} y1={H * f} x2={W} y2={H * f} />
           </g>
         ))}
-        <text x={6} y={H - 5} fontSize={8} fill="rgb(var(--muted))">{minLat.toFixed(3)}°N {minLng.toFixed(3)}°E</text>
-        <text x={W - 6} y={11} fontSize={8} fill="rgb(var(--muted))" textAnchor="end">{maxLat.toFixed(3)}°N {maxLng.toFixed(3)}°E</text>
         {sorted.map((c) => {
           const isSel = c.asset.id === selected;
           const r = c.status === 'healthy' ? 3.2 : 4.6;

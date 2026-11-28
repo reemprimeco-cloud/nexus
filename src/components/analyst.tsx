@@ -22,20 +22,20 @@ export function AlertActions({ alert, onExplain, onEscalate }: { alert: Alert; o
   return (
     <>
       {aiReady ? (
-        <button type="button" className="btn-secondary min-h-[36px] px-3 text-xs" onClick={() => onExplain(alert, 'ai')}>
-          <Icon name="chart" size={14} />{t('ai.explain')}
+        <button type="button" className="btn-ghost text-accent-fg" onClick={() => onExplain(alert, 'ai')}>
+          <Icon name="chart" size={16} />{t('ai.explain')}
         </button>
       ) : (
         <>
-          <button type="button" className="btn-secondary min-h-[36px] px-3 text-xs" disabled title={t('ai.needsConnection')}>
-            <Icon name="wifiOff" size={14} />{t('ai.needsConnection')}
+          <button type="button" className="btn-ghost" disabled title={t('ai.needsConnection')}>
+            <Icon name="wifiOff" size={16} />{t('ai.needsConnection')}
           </button>
-          <button type="button" className="btn-ghost min-h-[36px] px-3 text-xs" onClick={() => onExplain(alert, 'basic')}>{t('ai.basic')}</button>
+          <button type="button" className="btn-ghost" onClick={() => onExplain(alert, 'basic')}>{t('ai.basic')}</button>
         </>
       )}
       {alert.severity === 'critical' && (
-        <button type="button" className="btn min-h-[36px] border border-danger/40 px-3 text-xs text-danger-fg hover:bg-danger/5" onClick={() => onEscalate(alert)}>
-          <Icon name="alert" size={14} />{t('report.escalate')}
+        <button type="button" className="btn-ghost text-danger-fg hover:bg-danger/10" onClick={() => onEscalate(alert)}>
+          <Icon name="alert" size={16} />{t('report.escalate')}
         </button>
       )}
     </>
@@ -131,7 +131,7 @@ export function ExplainPanel({ circuit, alert, mode, onClose }: { circuit: Circu
 
             {mode === 'basic' && !online && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" className="btn-secondary min-h-[40px]" onClick={() => void queue()} disabled={queued}>
+                <button type="button" className="btn-secondary min-h-[44px]" onClick={() => void queue()} disabled={queued}>
                   <Icon name="sync" size={16} />{queued ? t('ai.queued') : t('ai.queue')}
                 </button>
               </div>
@@ -156,7 +156,7 @@ export function ExplainPanel({ circuit, alert, mode, onClose }: { circuit: Circu
                 </table>
               </div>
             </details>
-            <p className="mt-3 text-[11px] leading-relaxed text-muted">{t('ai.footer')}</p>
+            <p className="mt-3 text-xs leading-relaxed text-muted">{t('ai.footer')}</p>
           </div>
         )}
       </div>

@@ -10,7 +10,7 @@ import { nextWeeklyReportDay } from '../lib/reports';
 import { downloadReport, generateEmergencyReport, generateWeeklyReport, mailtoHref } from '../services/reports';
 import { useApp } from '../state/app';
 import type { ReportRecord } from '../types';
-import { Card, EmptyState, Icon, Modal, Num } from './ui';
+import { Card, Icon, Modal, Num } from './ui';
 
 const RECIPIENT_KEY = 'nexus.reportRecipient';
 
@@ -31,10 +31,10 @@ function ReportActions({ record, recipient }: { record: ReportRecord; recipient:
   const { t } = useApp();
   return (
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="btn-secondary min-h-[36px] px-3 text-xs" onClick={() => downloadReport(record)}>
+      <button type="button" className="btn-secondary min-h-[44px] px-3 text-xs" onClick={() => downloadReport(record)}>
         <Icon name="clipboard" size={14} />{t('report.download')}
       </button>
-      <a className="btn-secondary min-h-[36px] px-3 text-xs" href={mailtoHref(record, recipient)}>
+      <a className="btn-secondary min-h-[44px] px-3 text-xs" href={mailtoHref(record, recipient)}>
         <Icon name="logout" size={14} className="rtl:-scale-x-100" />{t('report.send')}
       </a>
     </div>
@@ -92,9 +92,9 @@ export function EmergencyBanner({ circuits, reports, onOpen }: { circuits: Circu
             <li key={c.asset.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span><Num className="font-bold">{c.asset.id}</Num>{rec && <> · <Num>{rec.docNumber}</Num></>}</span>
               {rec ? (
-                <button type="button" className="btn-secondary min-h-[36px] px-3 text-xs" onClick={() => onOpen(rec)}>{t('report.open')}</button>
+                <button type="button" className="btn-secondary min-h-[44px] px-3 text-xs" onClick={() => onOpen(rec)}>{t('report.open')}</button>
               ) : (
-                <button type="button" className="btn min-h-[36px] bg-danger px-3 text-xs text-white" onClick={() => void generate(c)} disabled={busy === c.asset.id}>
+                <button type="button" className="btn min-h-[44px] bg-danger px-3 text-xs text-white" onClick={() => void generate(c)} disabled={busy === c.asset.id}>
                   {busy === c.asset.id ? t('report.generating') : t('report.generateEmergency')}
                 </button>
               )}
@@ -126,7 +126,7 @@ export function ReportsCard({ reports, onOpen }: { reports: ReportRecord[]; onOp
     <Card
       title={t('report.title')} subtitle={t('report.subtitle')} padded={false}
       action={
-        <button type="button" className="btn-primary min-h-[40px]" onClick={() => void weekly()} disabled={busy}>
+        <button type="button" className="btn-primary min-h-[44px]" onClick={() => void weekly()} disabled={busy}>
           <Icon name={busy ? 'sync' : 'clipboard'} size={16} className={busy ? 'animate-spin' : ''} />{busy ? t('report.generating') : t('report.generateWeekly')}
         </button>
       }
@@ -137,7 +137,7 @@ export function ReportsCard({ reports, onOpen }: { reports: ReportRecord[]; onOp
       </div>
       {error && <p className="px-4 pt-2 text-sm text-danger-fg" role="alert">{t('report.failed')}</p>}
       {reports.length === 0 ? (
-        <EmptyState icon="clipboard" title={t('report.empty')} hint={t('report.emptyHint')} />
+        <p className="px-4 py-4 text-sm text-muted">{t('report.empty')} · {t('report.emptyHint')}</p>
       ) : (
         <ul className="mt-3 divide-y divide-line border-t border-line">
           {reports.slice(0, 8).map((r) => (
@@ -153,7 +153,7 @@ export function ReportsCard({ reports, onOpen }: { reports: ReportRecord[]; onOp
           ))}
         </ul>
       )}
-      <p className="px-4 py-2 text-[11px] text-muted">{t('report.registerNote')}</p>
+      <p className="px-4 py-2 text-xs text-muted">{t('report.registerNote')}</p>
     </Card>
   );
 }

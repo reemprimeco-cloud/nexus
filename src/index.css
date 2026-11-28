@@ -20,6 +20,9 @@
   --danger-fg: 176 32 32;
   --warning-fg: 138 86 4;
   --ok-fg: 21 104 69;
+  --map-sea: 187 215 238;
+  --map-land: 241 237 226;
+  --map-line: 140 150 168;
   color-scheme: light;
 }
 :root[data-role='manager'] {
@@ -39,6 +42,9 @@
   --danger-fg: 255 138 128;
   --warning-fg: 240 182 84;
   --ok-fg: 96 211 152;
+  --map-sea: 14 26 46;
+  --map-land: 28 40 64;
+  --map-line: 84 100 132;
   color-scheme: dark;
 }
 :root.dark[data-role='manager'] {
@@ -62,6 +68,11 @@
   input, select, button, textarea {
     font: inherit;
   }
+  /* Browser surfaces take the palette too. */
+  ::selection { background: rgb(var(--accent) / 0.28); color: inherit; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+  input, textarea { caret-color: rgb(var(--accent)); }
+  input[type='checkbox'], input[type='radio'], progress { accent-color: rgb(var(--accent)); }
 }
 
 @layer components {
@@ -90,7 +101,7 @@
   }
   .input {
     @apply min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 text-base text-fg
-      placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30;
+      placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-fg;
@@ -113,12 +124,16 @@
   }
 }
 
+/* Reduced motion: no movement, but state changes stay visible (colour and opacity). */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+  *, *::before, *::after { scroll-behavior: auto !important; }
+  .sos-pulse { animation: none; box-shadow: 0 0 0 6px rgb(198 40 40 / 0.25); }
+  .animate-spin { animation: nexus-breathe 1.4s ease-in-out infinite alternate; }
+  .nexus-sheet { animation: none; }
+  .nexus-map .nexus-tech { transition: none !important; }
+  * { transition-property: color, background-color, border-color, opacity, fill, stroke !important; }
 }
+@keyframes nexus-breathe { from { opacity: 0.35; } to { opacity: 1; } }
 
 @keyframes sos-pulse {
   0% { box-shadow: 0 0 0 0 rgb(198 40 40 / 0.45); }
@@ -126,18 +141,24 @@
 }
 .sos-pulse { animation: sos-pulse 1.8s ease-out infinite; }
 
-/* ---------- Leaflet map (technician) ---------- */
-.nexus-map { background: #BBD7EE; font-family: inherit; }
-.nexus-map .leaflet-control-attribution { font-size: 10px; }
+/* ---------- Leaflet maps ---------- */
+.nexus-map.leaflet-container { background: rgb(var(--map-sea)); font-family: inherit; }
+.nexus-map.leaflet-container .nexus-land { fill: rgb(var(--map-land)); fill-opacity: 1; stroke: rgb(var(--map-line)); stroke-width: 1; stroke-dasharray: 4 3; }
+/* Street tiles are light: darken them with the theme (the markers above stay true colour). */
+:root.dark .nexus-map.leaflet-container .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.8); }
+.nexus-map.leaflet-container .leaflet-control-attribution { font-size: 12px; background: rgb(var(--surface) / 0.85); color: rgb(var(--muted)); }
+.nexus-map.leaflet-container .leaflet-control-attribution a { color: rgb(var(--accent-fg)); }
+.nexus-map.leaflet-container .leaflet-bar a, .nexus-map.leaflet-container.leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 20px; background: rgb(var(--surface)); color: rgb(var(--fg)); border-color: rgb(var(--line)); }
+.nexus-map.leaflet-container .leaflet-control-scale-line { font-size: 12px; color: rgb(var(--fg)); background: rgb(var(--surface) / 0.85); border-color: rgb(var(--muted)); }
 .nexus-place span {
   position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
-  font-size: 11px; font-weight: 600; color: #3B4558;
-  text-shadow: 0 0 3px #F1EDE2, 0 0 3px #F1EDE2, 0 0 3px #F1EDE2;
+  font-size: 12px; font-weight: 600; color: rgb(var(--muted));
+  text-shadow: 0 0 3px rgb(var(--map-land)), 0 0 3px rgb(var(--map-land)), 0 0 3px rgb(var(--map-land));
 }
 .nexus-map.has-tiles .nexus-place { display: none; }
 .nexus-tip {
-  border: 0; border-radius: 8px; padding: 2px 7px; background: #0B1220; color: #fff;
-  font-size: 11px; font-weight: 700; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  border: 0; border-radius: 8px; padding: 4px 8px; background: rgb(var(--fg)); color: rgb(var(--bg));
+  font-size: 12px; font-weight: 700; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
 }
 .nexus-tip::before { display: none; }
 
@@ -149,3 +170,9 @@
   font: 700 12px/1 "IBM Plex Sans Arabic", system-ui, sans-serif; cursor: pointer;
 }
 .nexus-tech.sim span { background: #7C3AED; }
+/* Technician markers glide to each new position instead of jumping (not while zooming). */
+.nexus-map:not(.leaflet-zoom-anim) .leaflet-marker-icon.nexus-tech { transition: transform 4.8s linear; }
+
+/* Dialogs rise in once; one easing, short. */
+@keyframes nexus-sheet { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.nexus-sheet { animation: nexus-sheet 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }

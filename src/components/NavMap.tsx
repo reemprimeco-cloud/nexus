@@ -182,7 +182,7 @@ export function NavMap({ circuits, selectedId, onSelect, gps }: { circuits: Circ
           <div className="flex rounded-xl border border-line p-0.5" role="group" aria-label={t('table.filterField')}>
             {FIELDS.map((f) => (
               <button key={f} type="button" onClick={() => setField(f)} aria-pressed={field === f}
-                className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold ${field === f ? 'bg-accent text-white' : 'text-muted hover:text-fg'}`}>
+                className={`min-h-[44px] rounded-lg px-3 text-xs font-semibold ${field === f ? 'bg-accent text-white' : 'text-muted hover:text-fg'}`}>
                 {t(`field.${f}`)}
               </button>
             ))}
@@ -191,7 +191,8 @@ export function NavMap({ circuits, selectedId, onSelect, gps }: { circuits: Circ
       >
         {/* isolate: keeps Leaflet's internal z-indexes below the app header and dialogs */}
         <div className="relative isolate z-0 overflow-hidden rounded-xl border border-line">
-          <div ref={el} className="nexus-map h-[340px] w-full sm:h-[420px]" dir="ltr" role="application" aria-label={t('navi.mapTitle')} />
+          <div ref={el} className="nexus-map h-[340px] w-full sm:h-[420px]" dir="ltr" role="application" aria-label={t('navi.mapTitle')} aria-describedby={`${uid}-kb`} />
+          <p id={`${uid}-kb`} className="sr-only">{t('navi.keyboardNote')}</p>
         </div>
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#2563EB]" aria-hidden="true" />{t('navi.you')}</li>
@@ -200,11 +201,11 @@ export function NavMap({ circuits, selectedId, onSelect, gps }: { circuits: Circ
           ))}
         </ul>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-secondary min-h-[40px]" onClick={showRoute} disabled={!fix || !target}>
+          <button type="button" className="btn-secondary min-h-[44px]" onClick={showRoute} disabled={!fix || !target}>
             <Icon name="pin" size={16} />{t('navi.showBoth')}
           </button>
           {canSave && (
-            <button type="button" className="btn-secondary min-h-[40px]" onClick={() => void saveArea()} disabled={save.state === 'saving'}>
+            <button type="button" className="btn-secondary min-h-[44px]" onClick={() => void saveArea()} disabled={save.state === 'saving'}>
               <Icon name="sync" size={16} className={save.state === 'saving' ? 'animate-spin' : ''} />
               {save.state === 'saving' ? <Num>{save.done}/{save.total}</Num> : t('navi.saveArea')}
             </button>
@@ -224,7 +225,7 @@ export function NavMap({ circuits, selectedId, onSelect, gps }: { circuits: Circ
               <div className="flex items-center gap-4 rounded-2xl bg-surface-2 p-4">
                 <div className="grid h-20 w-20 shrink-0 place-items-center rounded-full border-2 border-line bg-surface" aria-hidden="true">
                   <svg width="56" height="56" viewBox="-28 -28 56 56">
-                    <text y={-17} fontSize={9} textAnchor="middle" fill="rgb(var(--muted))" fontWeight={700}>N</text>
+                    <text y={-17} fontSize={12} textAnchor="middle" fill="rgb(var(--muted))" fontWeight={700}>N</text>
                     {bearing !== null && <path d="M0 -14 8 10 0 5 -8 10Z" fill="#2563EB" transform={`rotate(${bearing})`} />}
                     {bearing === null && <circle r={6} fill="#1D7A52" />}
                   </svg>

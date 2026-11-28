@@ -186,12 +186,12 @@ export function Modal({
       <div className="absolute inset-0 bg-black/55" onClick={dismissable ? onClose : undefined} aria-hidden="true" />
       <div
         ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-line bg-surface shadow-2xl outline-none sm:max-w-2xl sm:rounded-3xl"
+        className="nexus-sheet relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-line bg-surface shadow-2xl outline-none sm:max-w-2xl sm:rounded-3xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2 id={titleId} className="min-w-0 text-base font-semibold">{title}</h2>
           {dismissable && (
-            <button type="button" className="btn-ghost min-h-[40px] px-2" onClick={onClose} aria-label={t('common.close')}>
+            <button type="button" className="btn-ghost min-h-[44px] px-2" onClick={onClose} aria-label={t('common.close')}>
               <Icon name="close" />
             </button>
           )}

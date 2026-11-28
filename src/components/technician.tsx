@@ -41,7 +41,7 @@ export function SyncBar({ pending }: { pending: number }) {
         {pending > 0 && !online && <p className="mt-1 text-xs text-muted">{t('sync.offlineHint')}</p>}
       </div>
       {pending > 0 && (
-        <button type="button" className="btn-secondary min-h-[40px]" onClick={() => void run()} disabled={!online || busy}>
+        <button type="button" className="btn-secondary min-h-[44px]" onClick={() => void run()} disabled={!online || busy}>
           <Icon name="sync" size={16} className={busy ? 'animate-spin' : ''} />
           {busy ? t('sync.syncing') : t('sync.now')}
         </button>
@@ -201,7 +201,7 @@ export function GpsCard({ gps, target }: { gps: GpsState; target?: CircuitView }
       title={<span className="flex items-center gap-2"><Icon name="pin" />{t('gps.title')}</span>}
       subtitle={t('gps.offlineNote')}
       action={
-        <button type="button" className="btn-secondary min-h-[40px]" onClick={() => void gps.refresh()} disabled={locating}>
+        <button type="button" className="btn-secondary min-h-[44px]" onClick={() => void gps.refresh()} disabled={locating}>
           <Icon name="refresh" size={16} className={locating ? 'animate-spin' : ''} />
           {locating ? t('gps.locating') : t('gps.refresh')}
         </button>

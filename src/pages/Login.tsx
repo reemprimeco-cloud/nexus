@@ -92,7 +92,7 @@ export default function Login() {
             </div>
           </fieldset>
         </form>
-        <p className="mt-5 text-center text-[11px] leading-relaxed text-white/60">{t('common.synthetic')}</p>
+        <p className="mt-5 text-center text-xs leading-relaxed text-white/60">{t('common.synthetic')}</p>
         <div className="mt-2 flex justify-center"><DoneBy onDark /></div>
       </main>
     </div>

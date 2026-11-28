@@ -7,7 +7,7 @@ import { useId } from 'react';
 import { useApp } from '../state/app';
 
 /** Shown in the footer so a stale deployment or cached copy is easy to spot. */
-export const APP_VERSION = '0.7.1';
+export const APP_VERSION = '0.8';
 
 export const BRAND = { violet: '#8B5CF6', cyan: '#22D3EE', navy: '#0B1220' } as const;
 
@@ -65,13 +65,13 @@ export function NexusLockup({
 export function DoneBy({ onDark = false }: { onDark?: boolean }) {
   const { lang, t } = useApp();
   return (
-    <span className={`inline-flex items-center gap-1.5 text-[11px] ${onDark ? 'text-white/65' : 'text-muted'}`}>
+    <span className={`inline-flex items-center gap-1.5 text-xs ${onDark ? 'text-white/65' : 'text-muted'}`}>
       <span>{t('common.doneBy')}</span>
       <NexusMark size={13} />
       {lang === 'ar' ? (
         <span className={`font-bold ${onDark ? 'text-white/90' : 'text-fg'}`}>نكسس</span>
       ) : (
-        <span className={`font-display text-[10px] font-bold tracking-[0.12em] ${onDark ? 'text-white/90' : 'text-fg'}`} dir="ltr">NEXUS</span>
+        <span className={`font-display text-xs font-bold tracking-[0.12em] ${onDark ? 'text-white/90' : 'text-fg'}`} dir="ltr">NEXUS</span>
       )}
       <span className="num opacity-70">v{APP_VERSION}</span>
     </span>

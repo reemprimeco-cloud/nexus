@@ -35,24 +35,23 @@ function ShiftBanner({ tech, onShift, live }: { tech: TechnicianAccount; onShift
   const { t } = useApp();
   const pos = live?.position;
   return (
-    <div className={`card flex items-start gap-3 px-4 py-3 ${onShift ? 'border-ok/30' : ''}`} role="status">
-      <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ${onShift ? 'bg-ok/10 text-ok-fg' : 'bg-surface-2 text-muted'}`} aria-hidden="true"><Icon name="pin" size={16} /></span>
-      <div className="min-w-0 text-sm">
-        <p className="font-semibold">{t('shiftBanner.hello', { name: tech.name })}</p>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted">
-          {!onShift ? t('shiftBanner.off', { shift: t(`shift.${tech.shiftId}`) })
-            : tech.demo ? t('shiftBanner.onDemo', { shift: t(`shift.${tech.shiftId}`) })
-            : t('shiftBanner.on', { shift: t(`shift.${tech.shiftId}`) })}
+    <div className="card flex items-center gap-3 px-4 py-3" role="status">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${onShift ? 'bg-ok/10 text-ok-fg' : 'bg-surface-2 text-muted'}`} aria-hidden="true"><Icon name="pin" size={18} /></span>
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold">
+          {t('shiftBanner.hello', { name: tech.name })}
+          <span className={onShift ? 'pill-ok' : 'pill-neutral'}>{onShift ? t('team.onShift') : t('team.offShift')}</span>
         </p>
-        {pos && (
-          <div className="mt-2 rounded-xl bg-surface-2 px-3 py-2" aria-live="off">
-            <p className="text-xs text-muted">{t('shiftBanner.livePos')}</p>
-            <p className="text-base font-semibold"><Num>{fmtCoords(pos.lat, pos.lng)}</Num></p>
-            {live?.nearest && (
-              <p className="text-xs text-muted">{t('team.near', { id: `\u2066${live.nearest.id}\u2069`, km: `\u2066${fmt(live.nearest.km, 1)}\u2069` })}</p>
-            )}
-          </div>
+        <p className="text-xs text-muted">{t(`shift.${tech.shiftId}`)}</p>
+        {pos && onShift && (
+          <>
+            <p className="mt-1 text-sm font-semibold"><Num>{fmtCoords(pos.lat, pos.lng)}</Num></p>
+            {live?.nearest && <p className="text-xs text-muted">{t('team.near', { id: `\u2066${live.nearest.id}\u2069`, km: `\u2066${fmt(live.nearest.km, 1)}\u2069` })}</p>}
+          </>
         )}
+        <p className="text-xs text-muted">
+          {!onShift ? t('shiftBanner.offShort') : tech.demo ? t('team.simulated') : t('shiftBanner.on', { shift: t(`shift.${tech.shiftId}`) })}
+        </p>
       </div>
     </div>
   );
@@ -98,7 +97,7 @@ export default function Technician() {
     <AppShell
       tabs={tabs} active={tab} onTab={setTab}
       headerAction={
-        <button type="button" onClick={sos.start} aria-label={t('sos.buttonLabel')} className="flex h-10 items-center gap-1.5 rounded-full bg-danger px-3 text-sm font-extrabold text-white shadow ring-2 ring-white/40 active:scale-95">
+        <button type="button" onClick={sos.start} aria-label={t('sos.buttonLabel')} className="flex h-11 items-center gap-1.5 rounded-full bg-danger px-3 text-sm font-extrabold text-white shadow ring-2 ring-white/40 active:scale-95">
           <Icon name="alert" size={16} /><span dir="ltr">SOS</span>
         </button>
       }

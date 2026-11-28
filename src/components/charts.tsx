@@ -2,7 +2,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, R
 import type { CircuitView } from '../hooks/useNexusData';
 import { useApp } from '../state/app';
 
-const axis = { fill: 'rgb(var(--muted))', fontSize: 11 };
+const axis = { fill: 'rgb(var(--muted))', fontSize: 12 };
 const tooltipStyle = {
   background: 'rgb(var(--surface))', border: '1px solid rgb(var(--line))', borderRadius: 12,
   color: 'rgb(var(--fg))', fontSize: 12, direction: 'ltr' as const,
@@ -34,9 +34,9 @@ export function TrendChart({ circuit, height = 240 }: { circuit: CircuitView; he
             labelFormatter={(v) => (typeof v === 'number' ? new Date(v).toISOString().slice(0, 10) : '')}
           />
           {showOriginal && (
-            <ReferenceLine y={originalThickness} stroke="rgb(var(--muted))" strokeDasharray="2 4" label={{ value: `${t('trend.original')} ${originalThickness}`, fill: 'rgb(var(--muted))', fontSize: 10, position: 'insideTopRight' }} />
+            <ReferenceLine y={originalThickness} stroke="rgb(var(--muted))" strokeDasharray="2 4" label={{ value: `${t('trend.original')} ${originalThickness}`, fill: 'rgb(var(--muted))', fontSize: 12, position: 'insideTopRight' }} />
           )}
-          <ReferenceLine y={tMin} stroke="#C62828" strokeWidth={1.5} strokeDasharray="6 4" label={{ value: `t-min ${tMin}`, fill: 'rgb(var(--danger-fg))', fontSize: 11, position: 'insideBottomRight' }} />
+          <ReferenceLine y={tMin} stroke="#C62828" strokeWidth={1.5} strokeDasharray="6 4" label={{ value: `t-min ${tMin}`, fill: 'rgb(var(--danger-fg))', fontSize: 12, position: 'insideBottomRight' }} />
           <Line type="monotone" dataKey="thickness" stroke="rgb(var(--accent-fg))" strokeWidth={2.5} dot={{ r: 3.5, strokeWidth: 2, fill: 'rgb(var(--surface))' }} activeDot={{ r: 5 }} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>

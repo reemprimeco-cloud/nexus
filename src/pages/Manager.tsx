@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertList } from '../components/AlertList';
 import { AlertActions, ExplainPanel, type ExplainMode } from '../components/analyst';
 import { EmergencyBanner, ReportReadyModal, ReportsCard, userLabel } from '../components/reports';
 import { generateEmergencyReport } from '../services/reports';
 import type { Alert, ReportRecord } from '../types';
 import { AppShell, type ShellTab } from '../components/AppShell';
-import { DosingChart, TrendChart } from '../components/charts';
-import { CircuitSelect } from '../components/CircuitSelect';
+import { DosingChart } from '../components/charts';
+import { AlertsPanel, SelectedCircuit, StatusBand, TriageList } from '../components/triage';
 import { FieldMap } from '../components/FieldMap';
 import { TeamPage } from '../components/team';
-import { CircuitDetail, DosingCalculator, DosingDeficitList, KpiTiles, ReadingsTable } from '../components/manager';
-import { Card, ErrorState, Modal, Spinner, Stat, StatusPill } from '../components/ui';
-import { fmt, fmtLife } from '../lib/format';
+import { CircuitDetail, DosingCalculator, DosingDeficitList, ReadingsTable } from '../components/manager';
+import { Card, ErrorState, Modal, Spinner } from '../components/ui';
 import { retryBootstrap, useNexusData } from '../hooks/useNexusData';
 import { useApp } from '../state/app';
 
@@ -69,39 +67,15 @@ export default function Manager() {
       {data.status === 'ready' && tab === 'overview' && (
         <div className="space-y-4">
           <EmergencyBanner circuits={data.circuits} reports={data.reports} onOpen={setReport} />
-          <KpiTiles circuits={data.circuits} />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card
-              title={t('alerts.title')} subtitle={t('alerts.subtitle')} padded={false}
-              action={data.alerts.length > 6 ? <button type="button" className="btn-ghost min-h-[36px]" onClick={() => setTab('alerts')}>{t('alerts.viewAll', { n: data.alerts.length })}</button> : undefined}
-            >
-              <div className="mt-3 border-t border-line"><AlertList alerts={data.alerts} onOpen={setDetail} limit={6} actions={alertActions} /></div>
-            </Card>
-            <Card
-              title={t('trend.title')}
-              action={focusCircuit && (
-                <div className="flex items-center gap-2">
-                  <StatusPill status={focusCircuit.status} />
-                  <button type="button" className="btn-ghost min-h-[36px]" onClick={() => setDetail(focusCircuit.asset.id)}>{t('trend.details')}</button>
-                </div>
-              )}
-            >
-              <label className="sr-only" htmlFor="trend-circuit">{t('form.circuit')}</label>
-              <CircuitSelect id="trend-circuit" circuits={data.circuits} value={focus} onChange={setFocus} />
-              {focusCircuit && (
-                <>
-                  <div className="mt-3"><TrendChart circuit={focusCircuit} height={300} /></div>
-                  <div className="mt-3 grid grid-cols-3 gap-2">
-                    <Stat label={t('live.thickness')} value={fmt(focusCircuit.analysis.currentThickness)} unit={t('unit.mm')} />
-                    <Stat label={t('live.total')} value={fmt(focusCircuit.analysis.governingRate)} unit={t('unit.mmyr')} />
-                    <Stat label={t('live.remainingLife')} value={fmtLife(focusCircuit.analysis.remainingLife)} unit={t('unit.yr')} />
-                  </div>
-                </>
-              )}
-            </Card>
+          <StatusBand circuits={data.circuits} />
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <TriageList circuits={data.circuits} selected={focus} onSelect={setFocus} onShowAll={() => setTab('alerts')} />
+            <SelectedCircuit circuits={data.circuits} circuit={focusCircuit} onSelect={setFocus} onDetails={setDetail} actions={alertActions} />
+          </div>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
             <Card title={t('dose.chartTitle')}><DosingChart circuits={data.circuits} onSelect={openDosing} /></Card>
             <Card title={t('map.title')} subtitle={t('map.subtitle')}>
-              <FieldMap circuits={data.circuits} selected={focus} onSelect={(id) => { setFocus(id); setDetail(id); }} />
+              <FieldMap circuits={data.circuits} selected={focus} onSelect={setFocus} />
             </Card>
           </div>
           <ReportsCard reports={data.reports} onOpen={setReport} />
@@ -110,11 +84,7 @@ export default function Manager() {
 
       {data.status === 'ready' && tab === 'circuits' && <ReadingsTable circuits={data.circuits} onOpen={setDetail} />}
 
-      {data.status === 'ready' && tab === 'alerts' && (
-        <Card title={t('alerts.title')} subtitle={`${t('alerts.subtitle')} · ${t('alerts.count', { n: data.alerts.length })}`} padded={false}>
-          <div className="mt-3 border-t border-line"><AlertList alerts={data.alerts} onOpen={setDetail} actions={alertActions} /></div>
-        </Card>
-      )}
+      {data.status === 'ready' && tab === 'alerts' && <AlertsPanel alerts={data.alerts} actions={alertActions} onOpen={setDetail} />}
 
       {data.status === 'ready' && tab === 'dosing' && (
         <div className="space-y-4">

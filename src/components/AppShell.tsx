@@ -17,8 +17,8 @@ export interface ShellTab<T extends string> {
 export function HeaderControls({ onDark = true }: { onDark?: boolean }) {
   const { t, lang, setLang, theme, toggleTheme } = useApp();
   const cls = onDark
-    ? 'grid h-10 min-w-[36px] place-items-center rounded-lg px-1.5 text-sm font-semibold text-white/90 hover:bg-white/15'
-    : 'grid h-10 min-w-[40px] place-items-center rounded-lg px-2 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg';
+    ? 'grid h-11 min-w-[44px] place-items-center rounded-lg px-1 text-sm font-semibold text-white/90 hover:bg-white/15'
+    : 'grid h-11 min-w-[44px] place-items-center rounded-lg px-1 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg';
   return (
     <>
       <button type="button" className={cls} onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} aria-label={t('common.switchLang')} title={t('common.switchLang')}>
@@ -56,15 +56,15 @@ export function AppShell<T extends string>({
         <div className="mx-auto flex max-w-6xl items-center gap-1.5 px-3 py-2 sm:gap-2 sm:px-4">
           <Logo size={38} onDark />
           <div className="min-w-0 flex-1">
-            {role && <span className="inline-block rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ring-white/15">{t(`role.${role}`)}</span>}
-            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/75">
+            {role && <span className="inline-block rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ring-white/15">{t(`role.${role}`)}</span>}
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-white/75">
               <span className={`h-1.5 w-1.5 rounded-full ${signal.online ? 'bg-emerald-300' : 'bg-amber-300'}`} aria-hidden="true" />
               <span>{signal.online ? t('common.online') : t('common.offlineShort')}</span>
             </div>
           </div>
           {headerAction}
           <HeaderControls />
-          <button type="button" className="grid h-10 w-9 place-items-center rounded-lg text-white/90 hover:bg-white/15" onClick={logout} aria-label={t('common.signOut')} title={t('common.signOut')}>
+          <button type="button" className="grid h-11 w-11 place-items-center rounded-lg text-white/90 hover:bg-white/15" onClick={logout} aria-label={t('common.signOut')} title={t('common.signOut')}>
             <Icon name="logout" className="rtl:-scale-x-100" />
           </button>
         </div>
@@ -77,7 +77,7 @@ export function AppShell<T extends string>({
             >
               <Icon name={tab.icon} size={16} />
               {tab.label}
-              {tab.badge ? <span className="num rounded-full bg-danger px-1.5 text-[11px] text-white">{tab.badge}</span> : null}
+              {tab.badge ? <span className="num rounded-full bg-danger px-1.5 text-xs text-white">{tab.badge}</span> : null}
             </button>
           ))}
         </nav>
@@ -93,10 +93,10 @@ export function AppShell<T extends string>({
 
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-3 pb-28 pt-4 sm:px-4 sm:pb-10">
         {children}
-        <footer className="mt-8 flex flex-col items-center gap-2 text-center text-[11px] text-muted">
+        <footer className="mt-8 flex flex-col items-center gap-2 text-center text-xs text-muted">
           <DoneBy />
           <p>{t('common.synthetic')}</p>
-          <button type="button" className="underline underline-offset-2 hover:text-fg" onClick={reset}>{t('common.resetDemo')}</button>
+          <button type="button" className="inline-flex min-h-[44px] items-center px-3 underline underline-offset-2 hover:text-fg" onClick={reset}>{t('common.resetDemo')}</button>
         </footer>
       </main>
 
@@ -108,11 +108,11 @@ export function AppShell<T extends string>({
         {tabs.map((tab) => (
           <button
             key={tab.id} type="button" onClick={() => onTab(tab.id)} aria-current={tab.id === active ? 'page' : undefined}
-            className={`relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${tab.id === active ? 'text-accent-fg' : 'text-muted'}`}
+            className={`relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${tab.id === active ? 'text-accent-fg' : 'text-muted'}`}
           >
             <span className="relative">
               <Icon name={tab.icon} size={20} />
-              {tab.badge ? <span className="num absolute -end-3 -top-1.5 rounded-full bg-danger px-1 text-[10px] leading-4 text-white">{tab.badge}</span> : null}
+              {tab.badge ? <span className="num absolute -end-3 -top-1.5 rounded-full bg-danger px-1 text-xs leading-4 text-white">{tab.badge}</span> : null}
             </span>
             {tab.label}
             {tab.id === active && <span className="absolute inset-x-6 top-0 h-0.5 rounded-full brand-gradient" aria-hidden="true" />}

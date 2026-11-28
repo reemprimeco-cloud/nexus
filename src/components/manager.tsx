@@ -11,35 +11,6 @@ import { LiveAssessment } from './LiveAssessment';
 import { SyncBadge } from './technician';
 import { Card, EmptyState, Field, Icon, Modal, Num, Stat, StatusPill } from './ui';
 
-/* ---------- KPI tiles ---------- */
-
-export function KpiTiles({ circuits }: { circuits: CircuitView[] }) {
-  const { t } = useApp();
-  const count = (s: CircuitStatus) => circuits.filter((c) => c.status === s).length;
-  const avg = (pick: (c: CircuitView) => number) => (circuits.length ? circuits.reduce((sum, c) => sum + pick(c), 0) / circuits.length : 0);
-  const tiles: Array<{ label: string; value: string; unit?: string; cls: string }> = [
-    { label: t('kpi.active'), value: String(circuits.length), cls: 'text-fg' },
-    { label: t('kpi.critical'), value: String(count('critical')), cls: 'text-danger-fg' },
-    { label: t('kpi.warning'), value: String(count('warning')), cls: 'text-warning-fg' },
-    { label: t('kpi.healthy'), value: String(count('healthy')), cls: 'text-ok-fg' },
-    { label: t('kpi.avgInternal'), value: avg((c) => c.analysis.internal.rate).toFixed(3), unit: t('unit.mmyr'), cls: 'text-fg' },
-    { label: t('kpi.avgExternal'), value: avg((c) => c.analysis.external.rate).toFixed(3), unit: t('unit.mmyr'), cls: 'text-fg' },
-  ];
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-live="polite">
-      {tiles.map((tile) => (
-        <div key={tile.label} className="card px-4 py-3">
-          <p className="text-xs text-muted">{tile.label}</p>
-          <p className={`mt-1 text-2xl font-bold leading-none ${tile.cls}`}>
-            <Num>{tile.value}</Num>
-            {tile.unit && <span className="ms-1 text-xs font-normal text-muted">{tile.unit}</span>}
-          </p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /* ---------- readings table ---------- */
 
 const RANK: Record<CircuitStatus, number> = { critical: 0, warning: 1, healthy: 2 };
@@ -126,7 +97,7 @@ export function ReadingsTable({ circuits, onOpen }: { circuits: CircuitView[]; o
           </table>
         </div>
       )}
-      <p className="px-4 py-2 text-[11px] text-muted">{t('table.thickness')}/{t('table.tmin')}: {t('unit.mm')} · {t('table.internal')}/{t('table.external')}: {t('unit.mmyr')} · {t('table.life')}: {t('unit.yr')} · {t('table.cp')}: {t('unit.mv')}</p>
+      <p className="px-4 py-2 text-xs text-muted">{t('table.thickness')}/{t('table.tmin')}: {t('unit.mm')} · {t('table.internal')}/{t('table.external')}: {t('unit.mmyr')} · {t('table.life')}: {t('unit.yr')} · {t('table.cp')}: {t('unit.mv')}</p>
     </Card>
   );
 }
@@ -255,7 +226,7 @@ export function DosingCalculator({ circuits, selectedId, onSelect }: { circuits:
               <p className="mt-1 text-xs text-muted">
                 {t('dose.modelSensitivity', { a: `\u2066${fmt(cr100)}\u2069`, b: `\u2066${fmt(cr90)}\u2069`, x: `\u2066${fmt(cr100 > 0 ? cr90 / cr100 : 0, 1)}\u2069` })}
               </p>
-              <p className="mt-1 text-[11px] text-muted">{t('dose.modelNote')}</p>
+              <p className="mt-1 text-xs text-muted">{t('dose.modelNote')}</p>
             </div>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-2">
