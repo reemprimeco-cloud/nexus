@@ -133,6 +133,7 @@ Thresholds are demo values, held in one object so they can be tuned to KGOC's in
 ## 10. AI analyst and reports
 
 - The AI analyst receives only numbers computed by the engine; answers with any other number are rejected. The rule-based fallback is deterministic.
+- Without an API key the app shows a **simulated** demo analyst (composed in the app from the same numbers, labelled as simulated). It is not a model output.
 - Reports contain synthetic data and carry the footer "Synthetic demo data — not a real KGOC record". Document numbers restart per type each year on the device.
 
 ## 11. Stubs — what is simulated

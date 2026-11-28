@@ -132,6 +132,8 @@ const METRIC_AR: Record<string, string> = {
 };
 const UNIT_AR: Record<string, string> = { 'L/day': 'لتر/يوم', 'mm/yr': 'مم/سنة', mm: 'مم', years: 'سنة', days: 'يوم', '%': '%', ratio: '' };
 /** Arabic count noun: 3–10 → أيام, otherwise يوماً. */
+/** Arabic "years": whole numbers 3–10 take the plural (سنوات), others سنة. */
+const yearsAr = (n: number | null) => (n === null ? 'سنة' : Number.isInteger(n) && n >= 3 && n <= 10 ? `${n} سنوات` : `${n} سنة`);
 const daysAr = (n: number) => (n >= 3 && n <= 10 ? `${n} أيام` : `${n} يوماً`);
 
 const fmtN = (n: number | string | null | undefined) => (n === null || n === undefined ? '—' : String(n));
@@ -169,7 +171,7 @@ export function ruleExplain(payload: AnalystPayload, mechanism: Mechanism, lang:
       break;
     case 'near_tmin':
       action = ar ? `خطّط للإصلاح أو الاستبدال قبل الحد الأدنى، وأعد الفحص خلال ${daysAr(days)}.` : `Plan repair or replacement before t-min; re-inspect within ${days} days.`;
-      why = ar ? `الهامش ${fmtN(c.marginMm)} مم فوق الحد الأدنى ${c.tMinMm} مم؛ العمر المتبقي ${fmtN(c.remainingLifeYr)} سنة.` : `Margin ${fmtN(c.marginMm)} mm above t-min ${c.tMinMm} mm; remaining life ${fmtN(c.remainingLifeYr)} years.`;
+      why = ar ? `الهامش ${fmtN(c.marginMm)} مم فوق الحد الأدنى ${c.tMinMm} مم؛ العمر المتبقي ${yearsAr(c.remainingLifeYr)}.` : `Margin ${fmtN(c.marginMm)} mm above t-min ${c.tMinMm} mm; remaining life ${fmtN(c.remainingLifeYr)} years.`;
       break;
     default:
       action = ar ? `افحص الدائرة الآن (خلال ${daysAr(days)}).` : `Inspect the circuit now (within ${days} days).`;
@@ -185,13 +187,91 @@ export function ruleExplain(payload: AnalystPayload, mechanism: Mechanism, lang:
   };
 }
 
+/* ---------- demo analyst (simulated — no API key) ---------- */
+
+const SOIL_AR: Record<string, string> = { sand: 'رملية', gravel: 'حصوية', sabkha: 'سبخة', marine: 'بحرية' };
+
+/**
+ * DEMO ONLY. Simulates the shape and tone of an AI analyst answer, composed in
+ * the app from the same computed payload, so the feature can be tried without
+ * an API key. Always labelled "simulated" in the UI. Uses only payload numbers.
+ */
+export function demoExplain(payload: AnalystPayload, mechanism: Mechanism, lang: AnalystLang): AnalystResult {
+  const base = ruleExplain(payload, mechanism, lang);
+  const c = payload.computed;
+  const f = payload.fluid;
+  const e = payload.environment;
+  const ar = lang === 'ar';
+  const [t1, t2] = payload.thresholdsCrossed;
+
+  const metric = t1
+    ? ar
+      ? `${METRIC_AR[t1.metric] ?? t1.metric} = ${t1.value} ${UNIT_AR[t1.unit] ?? t1.unit} تجاوز الحد ${t1.threshold} ${UNIT_AR[t1.unit] ?? t1.unit}${t2 ? `؛ وكذلك ${METRIC_AR[t2.metric] ?? t2.metric} = ${t2.value} ${UNIT_AR[t2.unit] ?? t2.unit} مقابل ${t2.threshold}` : ''}.`
+      : `${t1.metric} at ${t1.value} ${t1.unit} crossed the ${t1.threshold} ${t1.unit} limit (${t1.basis})${t2 ? `; ${t2.metric} ${t2.value} ${t2.unit} vs ${t2.threshold} ${t2.unit}` : ''}.`
+    : base.triggeringMetric;
+
+  const context = mechanism === 'soil'
+    ? ar
+      ? `طلاء بدرجة ${e.coatingGrade ?? '—'}، جهد حماية ${e.cpPotentialMv ?? '—'} mV، تربة ${SOIL_AR[e.soil] ?? e.soil}`
+      : `coating grade ${e.coatingGrade ?? '—'}, CP ${e.cpPotentialMv ?? '—'} mV, ${e.soil} soil`
+    : ar
+      ? `نسبة الماء ${f.waterCutPct}%، CO₂ ${f.co2MolPct} mol%${f.service === 'sour' ? `، H₂S ${f.h2sPpm} ppm` : ''}، ${f.temperatureC} °C`
+      : `water cut ${f.waterCutPct}%, CO₂ ${f.co2MolPct} mol%${f.service === 'sour' ? `, H₂S ${f.h2sPpm} ppm` : ''}, ${f.temperatureC} °C`;
+
+  const inh = c.inhibitor;
+  let why: string;
+  switch (payload.alert.reason) {
+    case 'dosing_stopped':
+    case 'dosing_deficit':
+      why = inh
+        ? ar
+          ? `انخفاض إتاحة مانع التآكل إلى ${inh.availabilityPct}% يترك السطح الداخلي مكشوفاً للسائل المسبب للتآكل؛ المعدل المتوقع ${inh.modelInternalRateAtCurrentAvailabilityMmYr} مم/سنة مقابل ${inh.modelInternalRateAtFullDosingMmYr} عند الحقن الكامل، والعمر المتبقي ${yearsAr(c.remainingLifeYr)}.`
+          : `Inhibitor availability has fallen to ${inh.availabilityPct}%, leaving the internal surface exposed; the model rate is ${inh.modelInternalRateAtCurrentAvailabilityMmYr} mm/yr against ${inh.modelInternalRateAtFullDosingMmYr} at full dosing, with ${c.remainingLifeYr ?? '—'} years of remaining life.`
+        : base.explanation;
+      break;
+    case 'rate_spike':
+      why = ar
+        ? `المعدل قصير المدى ${c.shortTermRateMmYr ?? '—'} مم/سنة يفوق طويل المدى ${c.longTermRateMmYr} مم/سنة، ما يشير إلى تغيّر حديث في ظروف التشغيل أو في الحماية بالمانع.`
+        : `The short-term rate of ${c.shortTermRateMmYr ?? '—'} mm/yr is well above the long-term ${c.longTermRateMmYr} mm/yr, pointing to a recent change in operating conditions or inhibitor protection.`;
+      break;
+    case 'near_tmin':
+      why = ar
+        ? `بقي ${c.marginMm ?? '—'} مم فقط فوق الحد الأدنى ${c.tMinMm} مم؛ بالمعدل الحاكم ${c.governingRateMmYr} مم/سنة يصل الجدار إلى الحد الأدنى خلال ${yearsAr(c.remainingLifeYr)}.`
+        : `Only ${c.marginMm ?? '—'} mm remains above t-min ${c.tMinMm} mm; at the governing ${c.governingRateMmYr} mm/yr the wall reaches t-min in ${c.remainingLifeYr ?? '—'} years.`;
+      break;
+    case 'immediate_condition':
+      why = ar
+        ? `الجدار ${c.currentThicknessMm ?? '—'} مم مقابل حد أدنى ${c.tMinMm} مم، وفقد الجدار ${c.wallLossPct}%؛ ضغط الانهيار المتوقع ${c.failurePressureBar} بار (${c.failurePressureToOperatingRatio}× ضغط التشغيل).`
+        : `Wall at ${c.currentThicknessMm ?? '—'} mm against t-min ${c.tMinMm} mm with ${c.wallLossPct}% wall loss; predicted failure pressure ${c.failurePressureBar} bar (${c.failurePressureToOperatingRatio}× operating).`;
+      break;
+    default:
+      why = base.explanation;
+  }
+
+  const complete = c.currentThicknessMm !== null && c.remainingLifeYr !== null;
+  return {
+    triggeringMetric: metric,
+    mechanism: `${base.mechanism} — ${context}`,
+    explanation: why,
+    recommendedAction: base.recommendedAction,
+    confidence: !complete ? 'low' : payload.alert.severity === 'critical' ? 'high' : 'medium',
+  };
+}
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const id = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => { clearTimeout(id); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
+  });
+
 /* ---------- model call ---------- */
 
 export type ExplainNote = 'offline' | 'unavailable' | 'ungrounded' | 'invalid' | 'refused' | 'error' | null;
 
 export interface ExplainOutcome {
   result: AnalystResult;
-  source: 'llm' | 'rules';
+  /** llm = real model · demo = simulated in the app (no API key) · rules = basic rule-based. */
+  source: 'llm' | 'demo' | 'rules';
   model: string | null;
   note: ExplainNote;
   payload: AnalystPayload;
@@ -236,13 +316,21 @@ export async function explainAlert(
   circuit: Asset,
   readings: readonly Reading[],
   computed: Omit<AnalystInput, 'asset'> & { alert: Pick<Alert, 'reason' | 'severity' | 'params'> },
-  opts: { lang: AnalystLang; online: boolean; endpoint?: string; signal?: AbortSignal },
+  opts: { lang: AnalystLang; online: boolean; endpoint?: string; signal?: AbortSignal; demoOnly?: boolean; demoDelayMs?: number },
 ): Promise<ExplainOutcome> {
   const payload = buildPayload({ asset: circuit, ...computed }, readings, computed.alert);
   const rules = (note: ExplainNote): ExplainOutcome => ({
     result: ruleExplain(payload, computed.analysis.mechanism, opts.lang), source: 'rules', model: null, note, payload,
   });
+  const demo = async (): Promise<ExplainOutcome> => {
+    await sleep(opts.demoDelayMs ?? 1100, opts.signal); // so the loading state reads like a real call
+    return { result: demoExplain(payload, computed.analysis.mechanism, opts.lang), source: 'demo', model: null, note: null, payload };
+  };
   if (!opts.online) return rules('offline');
+  if (opts.demoOnly) return demo();
   const answer = await requestExplanation(payload, opts.lang, opts);
-  return answer.ok ? { result: answer.result, source: 'llm', model: answer.model, note: null, payload } : rules(answer.note);
+  if (answer.ok) return { result: answer.result, source: 'llm', model: answer.model, note: null, payload };
+  // No API key (or no server): fall back to the clearly-labelled demo analyst.
+  if (answer.note === 'unavailable' || answer.note === 'error') return demo();
+  return rules(answer.note);
 }

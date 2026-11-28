@@ -9,8 +9,12 @@ import type { ReportCircuit } from '../lib/reports';
 import { internetUp } from '../state/signal';
 import type { Alert } from '../types';
 
-/** Explanations need a server function; the single-file preview build has none. */
-export const AI_AVAILABLE = !import.meta.env.VITE_PREVIEW;
+/**
+ * The single-file preview build has no server function, so it always uses the
+ * demo analyst. Other builds try the real model and fall back to the demo when
+ * no API key is configured.
+ */
+const DEMO_ONLY = Boolean(import.meta.env.VITE_PREVIEW);
 
 function hash(s: string): string {
   let h = 2166136261;
@@ -31,7 +35,7 @@ export async function explainCached(circuit: ReportCircuit, alert: Alert, lang: 
   if (cached?.status === 'ready' && cached.resultJson) {
     return { result: JSON.parse(cached.resultJson) as AnalystResult, source: 'llm', model: cached.model, note: null, payload };
   }
-  const outcome = await explainAlert(circuit.asset, circuit.readings, { ...circuit, alert }, { lang, online: AI_AVAILABLE && internetUp(), signal });
+  const outcome = await explainAlert(circuit.asset, circuit.readings, { ...circuit, alert }, { lang, online: internetUp(), signal, demoOnly: DEMO_ONLY });
   if (outcome.source === 'llm') {
     const now = new Date().toISOString();
     await repo.saveExplanation({ key, alertId: alert.id, lang, status: 'ready', payloadJson: json, resultJson: JSON.stringify(outcome.result), model: outcome.model, createdAt: now, updatedAt: now });
@@ -64,7 +68,7 @@ let running = false;
 
 /** Runs queued explanation requests once a connection is back. */
 export async function processExplanationQueue(): Promise<number> {
-  if (running || !AI_AVAILABLE || !internetUp()) return 0;
+  if (running || DEMO_ONLY || !internetUp()) return 0;
   running = true;
   let done = 0;
   try {

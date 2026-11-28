@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import type { CircuitView } from '../hooks/useNexusData';
 import type { ExplainOutcome } from '../lib/aiAnalyst';
-import { AI_AVAILABLE, explainBasic, explainCached, isQueued, queueExplanation } from '../services/analyst';
+import { explainBasic, explainCached, isQueued, queueExplanation } from '../services/analyst';
 import { useApp } from '../state/app';
 import { useSignal } from '../state/signal';
 import type { Alert } from '../types';
@@ -18,7 +18,7 @@ export type ExplainMode = 'ai' | 'basic';
 export function AlertActions({ alert, onExplain, onEscalate }: { alert: Alert; onExplain: (alert: Alert, mode: ExplainMode) => void; onEscalate: (alert: Alert) => void }) {
   const { t } = useApp();
   const { online } = useSignal();
-  const aiReady = online && AI_AVAILABLE;
+  const aiReady = online;
   return (
     <>
       {aiReady ? (
@@ -28,7 +28,7 @@ export function AlertActions({ alert, onExplain, onEscalate }: { alert: Alert; o
       ) : (
         <>
           <button type="button" className="btn-secondary min-h-[36px] px-3 text-xs" disabled title={t('ai.needsConnection')}>
-            <Icon name="wifiOff" size={14} />{AI_AVAILABLE ? t('ai.needsConnection') : t('ai.notInPreview')}
+            <Icon name="wifiOff" size={14} />{t('ai.needsConnection')}
           </button>
           <button type="button" className="btn-ghost min-h-[36px] px-3 text-xs" onClick={() => onExplain(alert, 'basic')}>{t('ai.basic')}</button>
         </>
@@ -100,16 +100,19 @@ export function ExplainPanel({ circuit, alert, mode, onClose }: { circuit: Circu
         {outcome && (
           <div aria-live="polite">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <span className={outcome.source === 'llm' ? 'pill-info' : 'pill-neutral'}>
-                {outcome.source === 'llm' ? t('ai.sourceLlm', { model: outcome.model ?? 'Claude' }) : t('ai.sourceRules')}
+              <span className={outcome.source === 'rules' ? 'pill-neutral' : outcome.source === 'demo' ? 'pill-warning' : 'pill-info'}>
+                {outcome.source === 'llm' ? t('ai.sourceLlm', { model: outcome.model ?? 'Claude' }) : outcome.source === 'demo' ? t('ai.sourceDemo') : t('ai.sourceRules')}
               </span>
               <span className={outcome.result.confidence === 'high' ? 'pill-ok' : outcome.result.confidence === 'medium' ? 'pill-warning' : 'pill-danger'}>
                 {t('ai.confidence')}: {t(`ai.conf.${outcome.result.confidence}`)}
               </span>
             </div>
+            {outcome.source === 'demo' && (
+              <p className="mb-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-warning-fg">{t('ai.note.demo')}</p>
+            )}
             {outcome.note && (
               <p className="mb-3 rounded-xl bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">
-                {!AI_AVAILABLE ? t('ai.notInPreview') : t(NOTE_KEY[outcome.note])}
+                {t(NOTE_KEY[outcome.note])}
               </p>
             )}
             <dl className="space-y-3 text-sm">
@@ -126,7 +129,7 @@ export function ExplainPanel({ circuit, alert, mode, onClose }: { circuit: Circu
               ))}
             </dl>
 
-            {mode === 'basic' && AI_AVAILABLE && !online && (
+            {mode === 'basic' && !online && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button type="button" className="btn-secondary min-h-[40px]" onClick={() => void queue()} disabled={queued}>
                   <Icon name="sync" size={16} />{queued ? t('ai.queued') : t('ai.queue')}

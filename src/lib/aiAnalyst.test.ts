@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateSeed } from '../data/seed';
 import { evaluateCircuit } from './alerts';
-import { buildPayload, ruleExplain } from './aiAnalyst';
+import { buildPayload, demoExplain, explainAlert, ruleExplain } from './aiAnalyst';
 import { SYSTEM_PROMPT, ungroundedNumbers, validateAnalystOutput, type AnalystResult } from './analystContract';
 import { analyzeCircuit, doseInput, dosingStatus } from './corrosion';
 
@@ -67,5 +67,31 @@ describe('AI analyst — compute-then-explain', () => {
     expect(validateAnalystOutput({ triggeringMetric: 'a', mechanism: 'b', explanation: 'c', recommendedAction: '', confidence: 'high' })).toBeNull();
     expect(validateAnalystOutput({ triggeringMetric: 'a', mechanism: 'b', explanation: 'c', recommendedAction: 'd', confidence: 'certain' })).toBeNull();
     expect(validateAnalystOutput('not json')).toBeNull();
+  });
+
+  it('demo analyst fills every slot and uses only payload numbers, in both languages', () => {
+    for (const [id, reason] of [['WF-204', 'dosing_stopped'], ['WF-118', 'near_tmin'], ['KF-309', 'rate_spike'], ['WF-143', 'inspection_overdue'], ['WF-112', 'dosing_deficit']] as const) {
+      const { payload, analysis } = scenario(id, reason);
+      for (const lang of ['en', 'ar'] as const) {
+        const r = demoExplain(payload, analysis.mechanism, lang);
+        expect(validateAnalystOutput(r), `${id} ${lang}`).not.toBeNull();
+        expect(ungroundedNumbers(r, payload), `${id} ${lang}`).toEqual([]);
+      }
+    }
+  });
+  it('explainAlert falls back to the labelled demo when the server has no key (503)', async () => {
+    const s = scenario('WF-204', 'dosing_stopped');
+    const real = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: 'not_configured' }), { status: 503 })) as typeof fetch;
+    try {
+      const out = await explainAlert(s.asset, s.readings, { analysis: s.analysis, dosing: s.dosing, dose: s.dose, alert: s.alert }, { lang: 'en', online: true, demoDelayMs: 0 });
+      expect(out.source).toBe('demo');
+      expect(out.model).toBeNull();
+      const off = await explainAlert(s.asset, s.readings, { analysis: s.analysis, dosing: s.dosing, dose: s.dose, alert: s.alert }, { lang: 'en', online: false });
+      expect(off.source).toBe('rules');
+      expect(off.note).toBe('offline');
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 });
